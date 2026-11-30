@@ -40,6 +40,9 @@ function fallback(events) {
     return;
   }
   if (!navigator.vibrate) return;
+  // the browser refuses (and logs a warning) before the page's first tap: e.g. a friend's hit
+  // arriving while you haven't touched the screen yet
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   // Android browsers: on/off durations; strength becomes length
   const pat = [];
   let at = 0;

@@ -68,7 +68,7 @@ export const prefs = { vibe: true };
 export function vibrate(pattern) {
   if (!prefs.vibe) return;
   try {
-    if (navigator.vibrate) navigator.vibrate(pattern);
+    if (navigator.vibrate && !(navigator.userActivation && !navigator.userActivation.hasBeenActive)) navigator.vibrate(pattern);
   } catch (e) {
     /* not supported */
   }

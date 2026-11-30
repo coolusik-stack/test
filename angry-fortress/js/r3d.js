@@ -410,7 +410,7 @@ export class Render3D {
     obj.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const m of ms) if (m !== this.ink && m !== this.hidden) { if (m.map) m.map.dispose(); m.dispose(); }
+      for (const m of ms) if (m !== this.ink && m !== this.hidden && !this.keep?.has(m)) { if (m.map) m.map.dispose(); m.dispose(); }
     });
   }
 
