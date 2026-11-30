@@ -13,7 +13,7 @@ on:
 
 jobs:
   balance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.56 has no browser build for ubuntu-latest (26.04)
     timeout-minutes: 40
     defaults:
       run:
