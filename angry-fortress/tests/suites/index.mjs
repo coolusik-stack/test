@@ -13,5 +13,6 @@ import online from './online.mjs';
 import relay from './relay.mjs';
 import cpu from './cpu.mjs';
 import perf from './perf.mjs';
+import look3d from './look3d.mjs';
 
-export const SUITES = [boot, ui, tutorial, campaign, shop, walk, shots, lockstep, rooted, floors, online, relay, cpu, perf];
+export const SUITES = [boot, ui, tutorial, campaign, shop, walk, shots, lockstep, rooted, floors, online, relay, cpu, perf, look3d];

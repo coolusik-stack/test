@@ -1996,8 +1996,16 @@ export class Game {
     const view = cam.view();
     this.scene.drawAbyss(ctx, view, this.time, false);
     this.scene.drawBackTrees(ctx, view, this.time);
-    this.forest.drawBehind(ctx);
-    this.terrain.draw(ctx, this.theme.ground, this.pattern, view);
+    if (this.r3d) {
+      // 3D look (trial): islands, blocks and trees come from the 3D picture; the home trees stand
+      // on the middle of the island tops, so they go over it
+      this.r3d.render(ctx, dpr, W, H, shx, shy);
+      cam.apply(ctx, dpr, shx, shy);
+      this.forest.drawBehind(ctx, true);
+    } else {
+      this.forest.drawBehind(ctx);
+      this.terrain.draw(ctx, this.theme.ground, this.pattern, view);
+    }
     for (const p of this.players) this._drawCracks(ctx, p);
     this.scene.drawFalls(ctx, view, this.time, this.terrain);
     this.forest.drawFront(ctx, view);
@@ -2014,7 +2022,7 @@ export class Game {
     }
 
     // blocks
-    for (const B of this.blocks) {
+    if (!this.r3d) for (const B of this.blocks) {
       const pos = B.body.getPosition();
       if (pos.x < view.x0 - 3 || pos.x > view.x1 + 3) continue;
       if (B.mat === 'trunk' && Art.drawFallenTree) {
@@ -2388,7 +2396,18 @@ export class Game {
     this._stretch(null);
   }
 
+  // Switch on the 3D look (trial) once its module has loaded; drawing only, the match is unchanged.
+  attach3D(mod) {
+    if (this.r3d || !mod) return;
+    try {
+      this.r3d = new mod.Render3D(this);
+    } catch (e) {
+      this.r3d = null; // no WebGL here: stay in 2D
+    }
+  }
+
   destroy() {
+    if (this.r3d) { this.r3d.dispose(); this.r3d = null; }
     if (!this.silent) Sound.stretch(null);
   }
 }

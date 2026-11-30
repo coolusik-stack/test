@@ -538,9 +538,19 @@ export class Forest {
   }
 
   // ------------------------------------------------------------------ drawing
-  drawBehind(ctx) {
+  drawBehind(ctx, aboveGround = false) {
     if (!Art.drawHomeTree) return;
-    for (const h of this.homes) Art.drawHomeTree(ctx, { x: h.x, y: -h.y, team: h.team, facing: h.facing, time: this.g.time, seed: h.seed, season: this.g.theme.season, wind: this.g.wind });
+    for (const h of this.homes) {
+      ctx.save();
+      if (aboveGround) {
+        // 3D look: the island top is drawn already, so cut the buried roots off at the ground
+        ctx.beginPath();
+        ctx.rect(h.x - 12, -h.y - 40, 24, 40.15);
+        ctx.clip();
+      }
+      Art.drawHomeTree(ctx, { x: h.x, y: -h.y, team: h.team, facing: h.facing, time: this.g.time, seed: h.seed, season: this.g.theme.season, wind: this.g.wind });
+      ctx.restore();
+    }
   }
 
   drawFront(ctx, view) {
@@ -556,7 +566,7 @@ export class Forest {
       Art.drawBlock(ctx, { material: 'mushroom', shape: 'box', x: b.x, y: -(b.ground + 0.8 - sq * 0.8), angle: 0, w: 1.7 * (1 + sq), h: 1.7 * (1 - sq), hp01: 1, seed: b.seed, flash: 0 });
     }
     for (const tree of this.trees) {
-      if (tree.dead || !inView(tree.x, tree.canopyR + 1)) continue;
+      if (g.r3d || tree.dead || !inView(tree.x, tree.canopyR + 1)) continue; // 3D look draws its own trees
       if (Art.drawTree) Art.drawTree(ctx, this._artTree(tree));
       else this._fallbackTree(ctx, tree);
     }

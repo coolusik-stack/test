@@ -1,12 +1,13 @@
 // Offline cache for the game shell. Bump VERSION when files change (the web build stamps its own
 // copy with the version and commit, see scripts/build-www.mjs).
-const VERSION = 'af-v30';
+const VERSION = 'af-v31';
 const SHELL = [
   './',
   './index.html',
   './css/style.css',
   './vendor/planck.min.js',
   './vendor/peerjs.min.js',
+  './vendor/three.module.min.js',
   './js/main.js',
   './js/game.js',
   './js/terrain.js',
@@ -33,6 +34,7 @@ const SHELL = [
   './js/campaign.js',
   './js/card.js',
   './js/shop.js',
+  './js/r3d.js',
   './site.json',
   './js/util.js',
   './manifest.webmanifest',

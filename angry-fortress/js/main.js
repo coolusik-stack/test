@@ -24,13 +24,21 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 const canvas = $('#game');
 const settings = Object.assign(
-  { sfx: true, music: true, vibe: true, difficulty: 'normal', wind: 'normal', timer: '0', guide: 'on', theme: 'oak', bo: '3' },
+  { sfx: true, music: true, vibe: true, difficulty: 'normal', wind: 'normal', timer: '0', guide: 'on', theme: 'oak', bo: '3', look: '2d' },
   storage.get('af.settings', {}),
 );
 // maps from older versions were renamed when the game moved into the forest
 if (settings.theme !== 'random' && !THEMES[settings.theme]) settings.theme = 'oak';
 const record = Object.assign({ wins: 0, losses: 0, pvp: 0, fw: 0, fl: 0 }, storage.get('af.record', {}));
 const seen = Object.assign({ tutorial: false, trained: false }, storage.get('af.seen', {}));
+
+// 3D look (trial): a drawing-only option, loaded on first use (?look=3d forces it, for checks)
+const forcedLook = new URLSearchParams(location.search).get('look');
+let r3dModule = null;
+const want3d = () => (forcedLook || settings.look) === '3d';
+function load3d() {
+  return r3dModule ? Promise.resolve(r3dModule) : import('./r3d.js').then((m) => (r3dModule = m)).catch(() => null);
+}
 
 let game = null; // the active match (or the title-screen demo)
 let mode = 'cpu';
@@ -280,6 +288,7 @@ function startBattle(opts) {
     if (g === game) onGameEvent(evt, data); // ignore late events from a replaced match
   }, size);
   game = g;
+  if (want3d()) load3d().then((m) => { if (game === g) g.attach3D(m); });
   if (opts.tutorial) {
     coach ||= new Coach($('#coach'), { onTrained: markTrained });
     coach.start(g);
