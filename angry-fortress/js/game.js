@@ -1197,6 +1197,14 @@ export class Game {
       if (this.activateAbility()) this.pointers.get(id).used = true;
       return;
     }
+    if (this.canControl() && this.r3d && this.r3d.free) {
+      // 3D camera: the sling isn't where the 2D view would put it, so pull from wherever you touch
+      this.aim = { id, sx, sy, px: sx, py: sy, power: 0, angle: 0 };
+      this.cam.manual = 0;
+      this.emit('aimstart');
+      this._sfx('tap', { vol: 0.4 });
+      return;
+    }
     if (this.canControl()) {
       const p = this.players[this.turn];
       const rest = this.restPos(p);
@@ -1992,6 +2000,13 @@ export class Game {
     // drifting pollen, petals, leaves or snow: behind the playfield, never over it
     this.scene.drawAmbient(ctx, W, H, dpr, this.time);
     const [shx, shy] = this.fx.shakeOffset();
+    if (this.r3d && this.r3d.free) {
+      // 3D camera (trial): the whole world is the 3D picture; only numbers and screen effects on top
+      this.r3d.render(ctx, dpr, W, H, shx, shy);
+      this.r3d.drawTexts(ctx, dpr, W, H);
+      this._drawScreenFx(ctx, W, H, dpr);
+      return;
+    }
     cam.apply(ctx, dpr, shx, shy);
     const view = cam.view();
     this.scene.drawAbyss(ctx, view, this.time, false);
@@ -2078,6 +2093,11 @@ export class Game {
     this.crew.drawBubbles(ctx, cam.zoom);
 
     // screen-space overlays
+    this._drawScreenFx(ctx, W, H, dpr);
+    if (!this.silent) this._drawOffscreen(ctx, dpr);
+  }
+
+  _drawScreenFx(ctx, W, H, dpr) {
     this.events.drawScreen(ctx, W, H, dpr, this.time, this._frameDt || 0.016);
     if (this.dangerT > 0.01) {
       // red pulse at the edges while a low-HP captain is in danger
@@ -2089,7 +2109,6 @@ export class Game {
       ctx.fillStyle = gr;
       ctx.fillRect(0, 0, W, H);
     }
-    if (!this.silent) this._drawOffscreen(ctx, dpr);
     if (this.fx.flash > 0.01) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = `rgba(255,250,230,${this.fx.flash})`;
@@ -2400,7 +2419,7 @@ export class Game {
   attach3D(mod) {
     if (this.r3d || !mod) return;
     try {
-      this.r3d = new mod.Render3D(this);
+      this.r3d = new (mod.Render3DCam || mod.Render3D)(this);
     } catch (e) {
       this.r3d = null; // no WebGL here: stay in 2D
     }

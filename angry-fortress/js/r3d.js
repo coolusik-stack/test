@@ -53,8 +53,12 @@ const toPts = (l) => {
   return p;
 };
 
+export { THREE };
+
 export class Render3D {
-  constructor(game) {
+  // free: the camera roams (r3dcam.js), so nothing is drawn in 2D over the picture
+  constructor(game, free = false) {
+    this.free = free;
     this.g = game;
     this.canvas = document.createElement('canvas');
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }));
@@ -87,7 +91,7 @@ export class Render3D {
     this.trees = new Map();
     this.casters = [];
     // the 2D home trees: a trunk and a crown of shadow only
-    for (const h of game.forest.homes) {
+    if (!free) for (const h of game.forest.homes) {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 5.2, 10), this.hidden);
       trunk.position.set(h.x, h.y + 2.6, 0);
       const crown = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 10), this.hidden);
@@ -448,8 +452,18 @@ export class Render3D {
     }
     this._syncBlocks();
     this._syncTrees();
+    this._frame(vw, vh, shx, shy);
+    r.render(this.scene, this.camera);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.canvas, 0, 0, vw * dpr, vh * dpr);
+    this.lastMs = performance.now() - t0;
+  }
+
+  // The diorama lens: centred above the play plane, shifted so the plane maps exactly like the 2D
+  // view (the free camera replaces this).
+  _frame(vw, vh, shx, shy) {
+    const cam = this.g.cam;
     this._syncCasters();
-    // the lens: centred above the play plane, shifted so the plane maps exactly like the 2D view
     const z = cam.zoom, near = 1, k = near / CAM_D;
     const hw = vw / 2 / z, hh = vh / 2 / z;
     const c = this.camera;
@@ -458,10 +472,6 @@ export class Render3D {
     c.updateMatrixWorld();
     c.projectionMatrix.makePerspective(-hw * k, hw * k, (hh - CAM_UP) * k, (-hh - CAM_UP) * k, near, 400);
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    r.render(this.scene, c);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.canvas, 0, 0, vw * dpr, vh * dpr);
-    this.lastMs = performance.now() - t0;
   }
 
   dispose() {

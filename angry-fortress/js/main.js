@@ -34,10 +34,13 @@ const seen = Object.assign({ tutorial: false, trained: false }, storage.get('af.
 
 // 3D look (trial): a drawing-only option, loaded on first use (?look=3d forces it, for checks)
 const forcedLook = new URLSearchParams(location.search).get('look');
-let r3dModule = null;
-const want3d = () => (forcedLook || settings.look) === '3d';
+const r3dModules = {};
+const lookNow = () => forcedLook || settings.look;
+const want3d = () => lookNow() === '3d' || lookNow() === '3dcam';
 function load3d() {
-  return r3dModule ? Promise.resolve(r3dModule) : import('./r3d.js').then((m) => (r3dModule = m)).catch(() => null);
+  // '3d': the side-on diorama; '3dcam': everything 3D with a roaming camera
+  const file = lookNow() === '3dcam' ? './r3dcam.js' : './r3d.js';
+  return r3dModules[file] ? Promise.resolve(r3dModules[file]) : import(file).then((m) => (r3dModules[file] = m)).catch(() => null);
 }
 
 let game = null; // the active match (or the title-screen demo)

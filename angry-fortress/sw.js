@@ -35,6 +35,7 @@ const SHELL = [
   './js/card.js',
   './js/shop.js',
   './js/r3d.js',
+  './js/r3dcam.js',
   './site.json',
   './js/util.js',
   './manifest.webmanifest',
