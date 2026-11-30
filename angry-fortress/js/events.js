@@ -305,6 +305,7 @@ export class ForestEvents {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = `rgba(40,60,90,${0.18 * k})`;
     ctx.fillRect(0, 0, W, H);
+    if (this.g.r3d && this.g.r3d.free) return; // the 3D camera has its own falling rain
     ctx.strokeStyle = `rgba(210,230,255,${0.45 * k})`;
     ctx.lineWidth = 1.4;
     ctx.beginPath();

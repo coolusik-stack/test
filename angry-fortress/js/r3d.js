@@ -75,7 +75,8 @@ export class Render3D {
 
     // light: the sun high to the upper left and a little in front, so shadows fall back and to the right
     const night = !!game.theme.night;
-    this.scene.add(new THREE.HemisphereLight(night ? 0x8090c0 : 0xdfefff, night ? 0x303048 : 0x6b5a48, night ? 1.3 : 1.6));
+    this.hemi = new THREE.HemisphereLight(night ? 0x8090c0 : 0xdfefff, night ? 0x303048 : 0x6b5a48, night ? 1.3 : 1.6);
+    this.scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(night ? 0xc8d4ff : 0xfff2dc, night ? 1.4 : 2.4));
     sun.position.set(WORLD.W / 2 - 26, 46, 30);
     sun.target.position.set(WORLD.W / 2, 8, 0);

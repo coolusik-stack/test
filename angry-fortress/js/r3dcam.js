@@ -121,6 +121,7 @@ export class Render3DCam extends Render3D {
     this._cloudSea();
     this._aimDots();
     this._sparks();
+    this._weather();
     this._signs();
     this.falls = null;
     this.eye = null; // smoothed camera position and target
@@ -361,10 +362,26 @@ export class Render3DCam extends Render3D {
       seen.add(P);
       let m = this.nuts.get(P);
       if (!m) this.nuts.set(P, (m = this._nutMesh(P.kind === 'kernel' ? 'kernel' : P.type)));
-      const q = P.body.getPosition(), v = P.body.getLinearVelocity();
+      const q = P.body.getPosition(), v = P.body.getLinearVelocity(), t = this.g.time;
       m.position.set(q.x, q.y, 0);
-      m.rotation.z = P.firstHit ? P.body.getAngle() : Math.atan2(v.y, v.x);
+      m.rotation.set(0, 0, P.firstHit ? P.body.getAngle() : Math.atan2(v.y, v.x));
+      m.scale.setScalar(1);
       m.userData.last = [q.x, q.y];
+      // abilities: the pine nut stretches as it dashes, the walnut spins down like a drill, the
+      // burr blinks red and swells before it bursts
+      if (P.dash > 0) m.scale.set(1.6, 0.8, 0.8);
+      if (P.pound) { m.rotation.z = -Math.PI / 2; m.rotation.x = t * 40; m.scale.set(1.25, 0.9, 0.9); }
+      const fusing = P.kind === 'nut' && P.type === 'burr' && P.fuse > 0;
+      if (fusing || m.userData.glow) {
+        if (!m.userData.glow) {
+          m.userData.glow = new THREE.Mesh(G.ico1, new THREE.MeshBasicMaterial({ color: '#ff3a2a', transparent: true, opacity: 0.45, depthWrite: false }));
+          m.add(m.userData.glow);
+        }
+        const blink = Math.abs(Math.sin(t * (14 + (1.15 - Math.max(0, P.fuse)) * 30)));
+        m.userData.glow.visible = fusing;
+        m.userData.glow.scale.setScalar(0.5 + blink * 0.25);
+        if (fusing) m.scale.setScalar(1 + blink * 0.18);
+      }
     }
     for (const [P, m] of this.nuts) {
       if (seen.has(P)) continue;
@@ -508,32 +525,168 @@ export class Render3DCam extends Render3D {
   }
 
   // ------------------------------------------------------------------ bits flying about
+  // The game's effect particles, each kind with its own 3D look: chunks (dirt, shell, splinters,
+  // feathers, leaves), glowing fire and sparks, soft smoke, the burr's needles, and shockwave rings.
   _sparks() {
-    this.bits = new THREE.InstancedMesh(G.ico, this.mat(0xffffff, { flatShading: true }), 360);
-    this.bits.count = 0;
-    this.bits.frustumCulled = false;
-    this.scene.add(this.bits);
+    const inst = (geo, mat, n) => {
+      const m = new THREE.InstancedMesh(geo, mat, n);
+      m.count = 0;
+      m.frustumCulled = false;
+      this.scene.add(m);
+      return m;
+    };
+    this.fxMesh = {
+      bits: inst(G.ico, this.mat(0xffffff, { flatShading: true }), 300),
+      glow: inst(G.ico1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }), 160),
+      smoke: inst(G.ico1, this.mat(0xffffff, { transparent: true, opacity: 0.7, depthWrite: false }), 120),
+      needle: inst(new THREE.ConeGeometry(0.05, 0.7, 5).rotateZ(-Math.PI / 2), this.mat('#4a6e24'), 60),
+      ring: inst(new THREE.TorusGeometry(1, 0.06, 6, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), 16),
+    };
   }
 
   _syncSparks() {
     const parts = this.g.fx?.parts || [];
     const o = new THREE.Object3D(), c = new THREE.Color();
-    let n = 0;
-    for (const p of parts) {
-      if (n >= 360) break;
-      const k = p.life / p.max;
-      const s = Math.max(0.02, (p.size || 0.1) * Math.min(1, k * 2.5));
-      o.position.set(p.x, p.y, ((n * 37) % 11) / 11 - 0.5);
-      o.rotation.set(p.rot || 0, (p.rot || 0) * 0.7, p.rot || 0);
-      o.scale.setScalar(s);
+    const M = this.fxMesh, n = { bits: 0, glow: 0, smoke: 0, needle: 0, ring: 0 };
+    const rgb = (col, fb) => (typeof col === 'string' ? c.setStyle(col.replace(/rgba\((.*),[^,]*\)/, 'rgb($1)')) : c.set(fb));
+    const put = (key, color) => {
+      const m = M[key];
+      if (n[key] >= m.instanceMatrix.count) return;
       o.updateMatrix();
-      this.bits.setMatrixAt(n, o.matrix);
-      this.bits.setColorAt(n, c.setStyle(typeof p.color === 'string' && !p.color.startsWith('rgba') ? p.color : '#ffffff'));
-      n++;
+      m.setMatrixAt(n[key], o.matrix);
+      m.setColorAt(n[key], color);
+      n[key]++;
+    };
+    let i = 0;
+    for (const p of parts) {
+      i++;
+      const age = p.max - p.life, k = p.life / p.max;
+      const z = ((i * 37) % 11) / 11 - 0.5;
+      o.position.set(p.x, p.y, z);
+      o.rotation.set(p.rot || 0, (p.rot || 0) * 0.7, p.rot || 0);
+      switch (p.type) {
+        case 'ring': {
+          const r = (p.size || 0.3) + (p.grow || 0) * age;
+          o.position.z = 0;
+          o.rotation.set(0, 0, 0);
+          o.scale.setScalar(r);
+          put('ring', rgb(p.color, '#ffffff').lerp(new THREE.Color('#ffffff'), 1 - k));
+          break;
+        }
+        case 'fire': case 'flashball': case 'spark': case 'star': case 'trailpuff': {
+          const r = (p.size || 0.1) * (p.type === 'flashball' ? 1 : 0.8) * (0.4 + k * 0.8) + (p.grow || 0) * age * 0.3;
+          o.scale.setScalar(Math.max(0.03, r));
+          const hot = p.type === 'fire' ? new THREE.Color().setHSL(0.12 - (1 - k) * 0.1, 1, 0.5 + k * 0.25) : rgb(p.color, p.type === 'spark' ? '#ffe9a0' : '#fff7c2');
+          put('glow', hot);
+          break;
+        }
+        case 'smoke': case 'puff': case 'dust': {
+          const r = (p.size || 0.3) + (p.grow || 0) * age * 0.6;
+          o.scale.setScalar(r * Math.min(1, k * 3));
+          put('smoke', rgb(p.color, '#d8d0c8'));
+          break;
+        }
+        case 'needle': {
+          o.rotation.set(0, 0, Math.atan2(p.vy, p.vx));
+          o.scale.setScalar(Math.min(1, k * 3));
+          put('needle', rgb(p.color, '#4a6e24'));
+          break;
+        }
+        default: {
+          o.scale.setScalar(Math.max(0.02, (p.size || 0.1) * Math.min(1, k * 2.5)));
+          put('bits', rgb(p.color, '#ffffff'));
+        }
+      }
     }
-    this.bits.count = n;
-    this.bits.instanceMatrix.needsUpdate = true;
-    if (this.bits.instanceColor) this.bits.instanceColor.needsUpdate = true;
+    for (const key in M) {
+      const m = M[key];
+      m.count = n[key];
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // ------------------------------------------------------------------ weather
+  // Rain: streaks falling around where the camera looks, slanted by the wind, the light dimming.
+  // Wind: white ribbons sliding across and leaves tumbling, more of them the stronger it blows
+  // (a 돌풍 gust fills the air with them).
+  _weather() {
+    let s = 5;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    this.rnd = rnd;
+    this.rain = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), new THREE.MeshBasicMaterial({ color: '#e4eeff', transparent: true, opacity: 0.6, depthWrite: false }), 420);
+    this.rain.frustumCulled = false;
+    this.rain.count = 0;
+    this.drops = Array.from({ length: 420 }, () => ({ x: rnd() * 60 - 30, y: rnd() * 30, z: rnd() * 30 - 18, v: 22 + rnd() * 8 }));
+    this.ribbons = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), 40);
+    this.ribbons.frustumCulled = false;
+    this.ribbons.count = 0;
+    this.gusts = Array.from({ length: 40 }, () => ({ x: rnd() * 70 - 35, y: rnd() * 18, z: rnd() * 24 - 14, v: 0.7 + rnd() * 0.6, ph: rnd() * 6 }));
+    this.leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.55, 0.32), this.mat(0xffffff, { side: THREE.DoubleSide }), 60);
+    this.leaves.frustumCulled = false;
+    this.leaves.count = 0;
+    const lc = this.g.theme.leaf || ['#7cc35a', '#a6d24a'];
+    this.leafBits = Array.from({ length: 60 }, (_, i) => ({ x: rnd() * 60 - 30, y: rnd() * 16, z: rnd() * 20 - 12, ph: rnd() * 6, col: new THREE.Color().setStyle(String(lc[i % lc.length]).replace(/rgba\((.*),[^,]*\)/, 'rgb($1)')) }));
+    this.scene.add(this.rain, this.ribbons, this.leaves);
+    this.rainK = 0;
+    this.base = { sun: this.sun.intensity, hemi: this.hemi.intensity };
+  }
+
+  _syncWeather(dt) {
+    const g = this.g, look = this.look || V(WORLD.W / 2, 10, 0), o = new THREE.Object3D();
+    const wind = g.wind || 0, gust = g.event === 'gust';
+    // rain
+    this.rainK = Math.max(0, Math.min(1, this.rainK + (g.event === 'rain' ? dt : -dt) * 1.5));
+    const k = this.rainK, n = Math.round(420 * k);
+    for (let i = 0; i < n; i++) {
+      const d = this.drops[i];
+      d.y -= d.v * dt;
+      d.x += wind * 0.35 * dt;
+      if (d.y < -6) { d.y += 34; d.x = this.rnd() * 60 - 30; }
+      o.position.set(look.x + d.x, look.y - 4 + d.y, d.z);
+      o.rotation.set(0, 0, -wind * 0.02);
+      o.scale.setScalar(1);
+      o.updateMatrix();
+      this.rain.setMatrixAt(i, o.matrix);
+    }
+    this.rain.count = n;
+    this.rain.instanceMatrix.needsUpdate = true;
+    this.sun.intensity = this.base.sun * (1 - 0.5 * k);
+    this.hemi.intensity = this.base.hemi * (1 - 0.3 * k);
+    // wind
+    const w = Math.min(1, Math.abs(wind) / 14), dir = Math.sign(wind) || 1;
+    const nr = Math.round((gust ? 40 : 14 * w) * (w > 0.05 ? 1 : 0));
+    for (let i = 0; i < nr; i++) {
+      const r = this.gusts[i];
+      r.x += dir * (8 + 22 * w) * r.v * dt;
+      if (r.x > 40) r.x -= 80;
+      if (r.x < -40) r.x += 80;
+      o.position.set(look.x + r.x, look.y - 2 + r.y + Math.sin(g.time * 2 + r.ph) * 0.4, r.z);
+      o.rotation.set(0, 0, Math.sin(g.time * 3 + r.ph) * 0.06);
+      o.scale.set(0.6 + w, 1, 1);
+      o.updateMatrix();
+      this.ribbons.setMatrixAt(i, o.matrix);
+    }
+    this.ribbons.count = nr;
+    this.ribbons.instanceMatrix.needsUpdate = true;
+    const nl = gust ? 60 : Math.round(18 * w);
+    for (let i = 0; i < nl; i++) {
+      const L = this.leafBits[i];
+      L.x += dir * (5 + 14 * w) * dt;
+      L.y += Math.sin(g.time * 2.5 + L.ph) * dt * 1.5 - 0.4 * dt;
+      if (L.x > 35) L.x -= 70;
+      if (L.x < -35) L.x += 70;
+      if (L.y < -4) L.y += 18;
+      o.position.set(look.x + L.x, look.y + L.y, L.z);
+      o.rotation.set(g.time * 3 + L.ph, g.time * 2 + L.ph, g.time * 4);
+      o.scale.setScalar(1);
+      o.updateMatrix();
+      this.leaves.setMatrixAt(i, o.matrix);
+      this.leaves.setColorAt(i, L.col);
+    }
+    this.leaves.count = nl;
+    this.leaves.instanceMatrix.needsUpdate = true;
+    if (this.leaves.instanceColor) this.leaves.instanceColor.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------ a puff where a nut lands
@@ -615,7 +768,10 @@ export class Render3DCam extends Render3D {
     if (live && (g.state === 'flight' || g.state === 'settle')) {
       const n = live.body.getPosition(), v = live.body.getLinearVelocity();
       const dir = Math.sign(v.x) || f;
-      return { eye: [n.x - dir * 7, n.y + 3.2, 9.5], at: [n.x + v.x * 0.25, n.y + v.y * 0.12, 0], rate: 4.5 };
+      // never follow a nut under the ground (a walnut drilling in): stay above where it went in
+      const top = g.terrain.surfaceY(n.x);
+      const y = top > 0 ? Math.max(n.y, top - 0.3) : n.y;
+      return { eye: [n.x - dir * 7, Math.max(y + 3.2, top + 3), 9.5], at: [n.x + v.x * 0.25, y + v.y * 0.12, 0], rate: 4.5 };
     }
     if ((g.state === 'flight' || g.state === 'settle') && this.lastHit) {
       const h = this.lastHit;
@@ -644,6 +800,7 @@ export class Render3DCam extends Render3D {
     this._syncProps();
     this._syncFalls();
     this._syncSparks();
+    this._syncWeather(dt);
     this._syncPuffs(dt);
     this._syncAim();
     const s = this._shot();
