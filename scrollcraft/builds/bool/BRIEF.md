@@ -101,6 +101,13 @@ carries cigarette-side content taken from the site's own figures, phones stack
 the two grounds and bring the line back for the three pinned acts, the divider
 object is photographic, and the close sweeps from half the screen.
 
+Rounds 3 to 5: FIX each time, all about the tin and copy colliding off the two
+main sizes (761-1000px band, landscape phones, short and near-square windows,
+then two-column desktop at 1001-1200px). Each was corrected with rules scoped to
+those sizes and re-measured. Round 6 verdict: PASS, with one non-blocking note
+(short desktop spacing) corrected afterwards. The supervisor never saw the
+original site rendered, only its HTML text and image sheet.
+
 ## Cigarette-side copy
 
 Authored, from the site's own table and figures: "담배라면: 불을 붙입니다 /

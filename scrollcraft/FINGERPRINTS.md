@@ -28,9 +28,8 @@ changes only grammar and world will fail it.
 
 | Build | Grammar | Nav treatment | Hero device | Act-sequence shape | Close pattern | Signature move | World | Port |
 |---|---|---|---|---|---|---|---|---|
+| bool (boolkorea.com redesign) | Split stage | Vertical spine on the divider: 담배 / BOOL tags, 목차 menu, running BOOL clock | 50/50 split, layered: smoke plate, cigarette on the line, tin and wordmark planes, countdown 5:00 to 0:00 then the line is shoved left | 10 acts, 3 pinned (hero 3.2, numbers 2.6, close 2.3) with 7 paired flow sections between, about 12vh desktop | Collapse: cigarette column returns to half, is pushed off, BOOL holds full screen at 60:00 with phone number | The divider is a photographic cigarette that burns down with scroll while a BOOL clock runs 00:00 to 60:00 over the whole page | Photographic, dark premium: brown smoke ground against navy | 4517 |
 
-*(empty: your first build has nothing to clear, so build whatever the interview
-points at. From the second onwards, this table is the constraint.)*
 
 ---
 
@@ -41,7 +40,7 @@ reusing: a grammar, a nav treatment, a close pattern, a signature move, an
 act-count-and-length band. The shared columns are what the next build inherits
 as a constraint, so writing them down is the whole point.
 
-Nothing is taken yet.
+- **bool**: split stage with the divider as chrome; a divider object consumed by scroll; a page-long running clock; collapse close; 10 acts with three pins at about 12vh.
 
 ---
 
