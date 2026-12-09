@@ -15,17 +15,17 @@
 
 <div class="sc-grain" aria-hidden="true"></div>
 
-<!-- The divider is the chrome. It carries both labels, both clocks, the
-     cigarette, and the index. There is no bar. -->
+<!-- The divider is the chrome: a spine. Labels and the index run along it, the
+     cigarette lies on it, and the BOOL clock counts to 60:00 at its foot. -->
 <div class="dv" id="dv" data-sc-verify-state="">
   <span class="dv__line" aria-hidden="true"></span>
   <span class="dv__fill" aria-hidden="true"></span>
   <div class="cig" aria-hidden="true">
-    <span class="cig__wisp"></span>
+    <img class="cig__plume" src="assets/plume.webp" width="420" height="751" alt="">
+    <span class="cig__glow"></span>
+    <img class="cig__body" src="assets/cig.webp" width="85" height="900" alt="">
     <span class="cig__ash"></span>
     <span class="cig__ember"></span>
-    <span class="cig__paper"></span>
-    <span class="cig__filter"></span>
   </div>
   <p class="dv__tag dv__tag--cig">담배</p>
   <p class="dv__tag dv__tag--bool">BOOL</p>
@@ -34,6 +34,7 @@
     <nav aria-label="목차">
       <a href="#why">고민</a>
       <a href="#data">숫자</a>
+      <a href="#tin">가격</a>
       <a href="#lineup">라인업</a>
       <a href="#howto">사용법</a>
       <a href="#safety">안전 · 품질</a>
@@ -42,41 +43,45 @@
       <a href="#contact">문의</a>
     </nav>
   </details>
-  <p class="dv__clock dv__clock--cig" aria-hidden="true"><span id="clockCig">0:00</span><i> / 5:00</i></p>
-  <p class="dv__clock dv__clock--bool" aria-hidden="true"><span id="clockBool">00:00</span><i> / 60:00</i></p>
+  <p class="dv__clock" aria-hidden="true"><span id="clockBool">00:00</span><i> / 60:00</i></p>
 </div>
 
 <main id="top">
 
-  <!-- 1 · HERO. pin + layered planes. The cigarette burns out at p = 0.6. -->
-  <section class="hero" data-sc-act="pin" data-sc-span="3.2"
-           data-split="0.5 0.4 0.62 0.86" data-split-m="0.5 0.42 0.62 0.86">
+  <!-- 1 · HERO. pin + layered planes. The cigarette burns out, then is shoved. -->
+  <section class="hero" data-sc-act="pin" data-sc-span="3.2" data-static-split="0.5"
+           data-split="0:0.5 0.62:0.5 0.9:0.3" data-split-m="0:0.5 0.62:0.5 0.9:0">
     <div data-sc-stage>
 
       <div class="side side--cig">
         <img class="smoke smoke--haze" src="assets/smoke-haze.webp" width="752" height="1344" alt="">
         <img class="smoke smoke--wisps" src="assets/smoke-wisps.webp" width="752" height="1344" alt="">
+        <div class="hero__light" aria-hidden="true"></div>
         <div class="hero__dim" aria-hidden="true"></div>
         <div class="hero__scrim" aria-hidden="true"></div>
         <div class="hero__cig" data-sc-cue="0 1 0 0">
-          <p class="hero__kicker">일반 담배 한 개비</p>
-          <p class="hero__five">약 5분</p>
+          <p class="hero__kicker">일반 담배 한 개비, 약 5분</p>
+          <p class="hero__five" aria-hidden="true"><span id="burnClock">5:00</span></p>
           <p class="hero__after">담배 한 개비의 여운은 짧습니다.</p>
         </div>
       </div>
 
       <div class="side side--bool">
+        <div class="hero__glow" aria-hidden="true"></div>
+        <p class="hero__word" aria-hidden="true">BOOL</p>
+        <div class="hero__tinwrap" aria-hidden="true">
+          <span class="hero__shadow"></span>
+          <img class="hero__tin" src="assets/tin-hero.webp" width="1024" height="1024" alt="">
+        </div>
+        <img class="hero__pouches" src="assets/pouches-float.webp" width="880" height="1168" alt="">
         <div class="anchor">
-          <div class="hero__glow" aria-hidden="true"></div>
-          <p class="hero__word" aria-hidden="true">BOOL</p>
-          <div class="hero__tinwrap" aria-hidden="true">
-            <span class="hero__shadow"></span>
-            <img class="hero__tin" src="assets/tin-hero.webp" width="1024" height="1024" alt="">
-          </div>
-          <img class="hero__pouches" src="assets/pouches-float.webp" width="880" height="1168" alt="">
           <div class="hero__copy" data-sc-cue="0 1 0 0">
             <h1 class="hero__h1">연기 없이<br>즐기는 자유.</h1>
-            <p class="hero__sub">불을 붙이지 않아도, 뱉지 않아도 됩니다. 민트 · 베리 · 수박, 12mg과 20mg의 프리미엄 니코틴 파우치.</p>
+            <p class="hero__sub">폭발적인 맛, 지속되는 만족. 연기 0%, 냄새 0%의 프리미엄 니코틴 파우치.</p>
+          </div>
+          <div class="hero__sixty" data-sc-cue="0.8 1 0.08 0">
+            <p class="hero__kicker">BOOL 파우치 한 개</p>
+            <p class="hero__six">10~60분</p>
           </div>
           <div class="hero__cta" data-sc-cue="0 1 0 0">
             <a class="btn" href="tel:0507-1422-0951">전화 걸기</a>
@@ -88,57 +93,68 @@
     </div>
   </section>
 
-  <!-- 2 · 고민. flow. The worry on the cigarette side, the answer on the other. -->
-  <section id="why" class="duo" data-sc-act="flow">
-    <div class="duo__row duo__row--head">
-      <div class="duo__l"><h2 class="h2">이런 고민,<br>당신만 하는 게 아닙니다</h2></div>
-      <div class="duo__r"><p class="lede">많은 사람들이 BOOL에 열광하는 이유</p></div>
-    </div>
-
-    <div class="duo__row" data-sc-in>
-      <div class="duo__l"><blockquote class="worry">담배는 줄이고 싶은데, 맛있게 니코틴을 즐기고 싶다</blockquote></div>
-      <div class="duo__r">
-        <h3 class="h3">3가지 맛 × 2가지 강도</h3>
-        <p class="body">취향대로 고르고, 단계적으로 조절하세요. 20mg에서 12mg으로, 니코틴 함량을 선택해 단계적으로 감량할 수 있습니다.</p>
-        <figure class="shot shot--wide" data-sc-reveal="left" data-sc-reveal-at="0.1 0.42">
-          <img src="assets/trio-dark.webp" width="1376" height="768" alt="민트, 베리, 수박 세 가지 BOOL 틴 케이스" loading="lazy">
-        </figure>
+  <!-- 2 · 고민. flow. The smoker's worry and what burning costs, against the answer. -->
+  <section id="why" class="sec" data-sc-act="flow">
+    <div class="sec__cig">
+      <div class="stick">
+        <h2 class="h2">이런 고민,<br>당신만 하는 게 아닙니다</h2>
+        <p class="lede">많은 사람들이 BOOL에 열광하는 이유</p>
       </div>
     </div>
+    <div class="sec__bool sec__bool--lead">
+      <p class="lead" data-sc-in>불을 붙이지 않아도, 뱉지 않아도 됩니다. 입술과 잇몸 사이, 그것으로 충분합니다.</p>
+    </div>
 
-    <div class="duo__row" data-sc-in>
-      <div class="duo__l"><blockquote class="worry">실내 · 차 안에서 흡연 때문에 눈치 보는 게 싫다</blockquote></div>
-      <div class="duo__r">
+    <div class="sec__cig">
+      <div class="stick">
+        <blockquote class="worry">실내 · 차 안에서 흡연 때문에 눈치 보는 게 싫다</blockquote>
+        <dl class="facts">
+          <div><dt>일반 담배의 냄새</dt><dd>강함</dd></div>
+          <div><dt>실내 사용</dt><dd>제약</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="sec__bool">
+      <div data-sc-in>
         <h3 class="h3">언제 어디서나, 당신의 방식대로</h3>
+        <p class="zero"><span>연기 0%</span><span>냄새 0%</span></p>
         <p class="body">연기와 냄새로부터 100% 해방</p>
-        <ul class="places" data-sc-stagger="60" data-sc-in>
-          <li><img src="assets/life-office.webp" width="385" height="335" alt="사무실 책상 위의 BOOL 틴" loading="lazy"><b>사무실에서도</b><span>집중이 필요한 순간에도 자유롭게 사용하세요</span></li>
-          <li><img src="assets/life-cafe.webp" width="358" height="350" alt="카페 테이블 위의 BOOL 틴" loading="lazy"><b>카페에서도</b><span>커피 한 잔의 여유 속에서 눈치 보지 않아도 됩니다</span></li>
-          <li><img src="assets/life-car.webp" width="360" height="340" alt="차 안 콘솔 위의 BOOL 틴" loading="lazy"><b>차 안에서도</b><span>이동 중에도 연기 걱정 없이 간편하게 즐기세요</span></li>
-          <li><img src="assets/life-plane.webp" width="358" height="341" alt="비행기 좌석 테이블 위의 BOOL 틴" loading="lazy"><b>여행 중에도</b><span>비행기 안에서도 방해받지 않고 나만의 시간을 만끽하세요</span></li>
-        </ul>
       </div>
+      <ul class="places" data-sc-stagger="60" data-sc-in>
+        <li><img src="assets/life-office.webp" width="385" height="335" alt="사무실 책상 위의 BOOL 틴" loading="lazy"><b>사무실에서도</b><span>집중이 필요한 순간에도 자유롭게 사용하세요</span></li>
+        <li><img src="assets/life-cafe.webp" width="358" height="350" alt="카페 테이블 위의 BOOL 틴" loading="lazy"><b>카페에서도</b><span>커피 한 잔의 여유 속에서 눈치 보지 않아도 됩니다</span></li>
+        <li><img src="assets/life-car.webp" width="360" height="340" alt="차 안 콘솔 위의 BOOL 틴" loading="lazy"><b>차 안에서도</b><span>이동 중에도 연기 걱정 없이 간편하게 즐기세요</span></li>
+        <li><img src="assets/life-plane.webp" width="358" height="341" alt="비행기 좌석 테이블 위의 BOOL 틴" loading="lazy"><b>여행 중에도</b><span>비행기 안에서도 방해받지 않고 나만의 시간을 만끽하세요</span></li>
+      </ul>
     </div>
 
-    <div class="duo__row" data-sc-in>
-      <div class="duo__l"><blockquote class="worry">한 번 쓰면 오래가는 제품을 원한다</blockquote></div>
-      <div class="duo__r">
+    <div class="sec__cig">
+      <div class="stick">
+        <blockquote class="worry">한 번 쓰면 오래가는 제품을 원한다</blockquote>
+        <dl class="facts">
+          <div><dt>담배 한 개비</dt><dd>약 5분</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="sec__bool">
+      <div data-sc-in>
         <h3 class="h3">한 개로 10~60분</h3>
         <p class="body">1통(20개입) 기준 약 2주간 사용하실 수 있습니다. 처음에는 10분 이내 사용을 권장합니다.</p>
       </div>
     </div>
   </section>
 
-  <!-- 3 · 숫자. pin + count. Three exchanges, then the line is shoved again. -->
-  <section id="data" class="nums" data-sc-act="pin" data-sc-span="2.6"
-           data-split="0.4 0.24 0.8 0.98" data-split-m="0.42 0.08 0.86 0.99">
+  <!-- 3 · 숫자. pin + count. Three exchanges across the line, drawn to one scale. -->
+  <section id="data" class="nums" data-sc-act="pin" data-sc-span="2.6" data-static-split="0.3" data-static-split-m="0.42"
+           data-split="0:0.3 1:0.3" data-split-m="0:0 0.1:0.42 0.88:0.42 0.99:0">
     <div data-sc-stage>
 
       <div class="side side--cig">
         <div class="nums__slot">
           <div class="nums__b" data-sc-cue="0 0.36 0 0.12">
-            <p class="nums__k">한 개비의 지속시간</p>
+            <p class="nums__k">담배 한 개비</p>
             <p class="nums__v">약 5분</p>
+            <i class="nums__bar" style="--w:0.0833" aria-hidden="true"></i>
             <p class="nums__n">담배 한 개비의 여운은 짧습니다</p>
           </div>
           <div class="nums__b" data-sc-cue="0.34 0.68 0.1 0.12">
@@ -147,9 +163,10 @@
             <p class="nums__n">연기, 타르, 일산화탄소</p>
           </div>
           <div class="nums__b" data-sc-cue="0.66 1 0.1 0">
-            <p class="nums__k">한 달 비용</p>
-            <p class="nums__v nums__v--won"><span class="sc-nums" data-sc-count="0 135,000" data-sc-count-at="0.68 0.8">135,000</span>원</p>
-            <p class="nums__n">하루 1갑 기준, 월 약</p>
+            <p class="nums__k">하루 1갑 기준, 한 달 약</p>
+            <p class="nums__v"><span class="sc-nums" data-sc-count="0 135,000" data-sc-count-at="0.68 0.8">135,000</span>원</p>
+            <i class="nums__bar" style="--w:1" aria-hidden="true"></i>
+            <p class="nums__n">담배 1갑 4,500원 × 30일</p>
           </div>
         </div>
       </div>
@@ -164,6 +181,7 @@
             <div class="nums__b" data-sc-cue="0 0.36 0 0.12">
               <p class="nums__k">BOOL 파우치 한 개</p>
               <p class="nums__v">10~60분</p>
+              <i class="nums__bar nums__bar--range" style="--w:1" aria-hidden="true"></i>
               <p class="nums__n">처음에는 10분 이내 사용을 권장합니다.</p>
             </div>
             <div class="nums__b" data-sc-cue="0.34 0.68 0.1 0.12">
@@ -172,9 +190,10 @@
               <p class="nums__n">연소 과정이 없어 타르 · 일산화탄소가 발생하지 않습니다</p>
             </div>
             <div class="nums__b" data-sc-cue="0.66 1 0.1 0">
-              <p class="nums__k">약 2주에 1통 기준, 월 약</p>
-              <p class="nums__v nums__v--won"><span class="sc-nums" data-sc-count="0 32,000" data-sc-count-at="0.68 0.8">32,000</span>원</p>
-              <p class="nums__n">담배 한 갑 값으로, 이틀 이상. 담배 1갑 4,500원 × 30일, BOOL 1통 16,000원 × 월 2통 기준. 사용량에 따라 차이가 있을 수 있습니다.</p>
+              <p class="nums__k">약 2주에 1통 기준, 한 달 약</p>
+              <p class="nums__v"><span class="sc-nums" data-sc-count="0 32,000" data-sc-count-at="0.68 0.8">32,000</span>원</p>
+              <i class="nums__bar" style="--w:0.237" aria-hidden="true"></i>
+              <p class="nums__n">담배 한 갑 값으로, 이틀 이상. BOOL 1통 16,000원 × 월 2통 기준. 사용량에 따라 차이가 있을 수 있습니다.</p>
             </div>
           </div>
         </div>
@@ -183,40 +202,56 @@
     </div>
   </section>
 
-  <!-- 4 · 한 통. flow. The ledger. -->
+  <!-- 4 · 가격. flow. Two ledgers, then a table whose rows cross the line. -->
   <section id="tin" class="sec" data-sc-act="flow">
-    <aside class="rail"><p class="rail__voice">한 갑 4,500원. 하루 한 갑이면 한 달 약 135,000원.</p></aside>
-    <div class="sec__body">
-      <div class="price" data-sc-in>
-        <p class="price__k">1통 · 20개입</p>
-        <p class="price__v">16,000원</p>
-        <p class="body">하루 약 1,100원 꼴. 일반 담배 대비 약 1/4 비용으로 더 오래가는 만족을 즐기세요.</p>
-      </div>
-      <dl class="ledger" data-sc-in data-sc-stagger="50">
-        <div><dt>한 통의 구성</dt><dd>20개입</dd><dd class="ledger__n">1통(20개입) 기준 약 2주 사용</dd></div>
-        <div><dt>파우치 한 개</dt><dd>800원</dd><dd class="ledger__n">약 1g. 한 입 크기, 하나씩 위생적 개별 포장</dd></div>
-        <div><dt>누적 사용 시간</dt><dd>최대 20시간</dd><dd class="ledger__n">1통 20개입 × 개당 최대 60분 기준</dd></div>
-      </dl>
-      <div class="tablewrap" data-sc-in>
-        <table class="cmp">
-          <caption>한눈에 비교: 담배 · 전자담배 · BOOL</caption>
-          <thead><tr><td></td><th scope="col">일반 담배</th><th scope="col">전자담배</th><th scope="col">BOOL</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">연기</th><td>발생</td><td>증기 발생</td><td>없음</td></tr>
-            <tr><th scope="row">냄새</th><td>강함</td><td>있음</td><td>없음</td></tr>
-            <tr><th scope="row">타르 · 일산화탄소</th><td>발생</td><td>타르 없음</td><td>없음</td></tr>
-            <tr><th scope="row">기기 · 충전</th><td>불필요</td><td>필요</td><td>불필요</td></tr>
-            <tr><th scope="row">실내 사용</th><td>제약</td><td>제약</td><td>자유로움</td></tr>
-          </tbody>
-        </table>
+    <div class="sec__cig">
+      <div data-sc-in>
+        <p class="price__k">담배 한 갑</p>
+        <p class="price__v price__v--cig">4,500원</p>
+        <dl class="rows">
+          <div><dt>하루 1갑 기준, 한 달</dt><dd>약 135,000원</dd></div>
+          <div><dt>한 개비</dt><dd>약 5분</dd></div>
+        </dl>
       </div>
     </div>
+    <div class="sec__bool">
+      <div data-sc-in>
+        <p class="price__k">BOOL 1통 · 20개입</p>
+        <p class="price__v">16,000원</p>
+        <p class="body">하루 약 1,100원 꼴. 일반 담배 대비 약 1/4 비용으로 더 오래가는 만족을 즐기세요.</p>
+        <dl class="rows rows--wide">
+          <div><dt>한 통의 구성</dt><dd>20개입</dd></div>
+          <div><dt>파우치 한 개</dt><dd>800원</dd></div>
+          <div><dt>누적 사용 시간</dt><dd>최대 20시간</dd></div>
+        </dl>
+        <p class="note">* 사용 습관에 따라 1통으로 약 2주까지 사용할 수 있습니다. 누적 사용 시간은 1통 20개입 × 개당 최대 60분 기준입니다.</p>
+      </div>
+    </div>
+
+    <table class="cmp" data-sc-in>
+      <caption>한눈에 비교: 담배 · 전자담배 · BOOL</caption>
+      <thead><tr><td></td><th scope="col">일반 담배</th><th scope="col">전자담배</th><th scope="col">BOOL</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">연기</th><td>발생</td><td>증기 발생</td><td>없음</td></tr>
+        <tr><th scope="row">냄새</th><td>강함</td><td>있음</td><td>없음</td></tr>
+        <tr><th scope="row">타르 · 일산화탄소</th><td>발생</td><td>타르 없음</td><td>없음</td></tr>
+        <tr><th scope="row">기기 · 충전</th><td>불필요</td><td>필요</td><td>불필요</td></tr>
+        <tr><th scope="row">실내 사용</th><td>제약</td><td>제약</td><td>자유로움</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <!-- 5 · 라인업. flow + tilt. The choice carries into the close. -->
   <section id="lineup" class="sec" data-sc-act="flow">
-    <aside class="rail"><p class="rail__voice">어떤 맛으로, 얼마나 세게?</p></aside>
-    <div class="sec__body">
+    <div class="sec__cig">
+      <div class="stick">
+        <blockquote class="worry">담배는 줄이고 싶은데, 맛있게 니코틴을 즐기고 싶다</blockquote>
+        <dl class="facts">
+          <div><dt>일반 담배의 연기</dt><dd>발생</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="sec__bool">
       <div data-sc-in>
         <h2 class="h2">3가지 맛 × 2가지 강도</h2>
         <p class="lede">취향대로 고르고, 단계적으로 조절하세요</p>
@@ -244,7 +279,7 @@
               <div><dt>여운</dt><dd><span>80</span><i style="--v:.80"></i></dd></div>
             </dl>
             <fieldset class="mg">
-              <legend>니코틴 강도</legend>
+              <legend><b>강도는 당신이 정합니다</b> 니코틴 강도</legend>
               <label><input type="radio" name="mg-mint" value="12"><span>12mg <small>MEDIUM 미디엄</small></span></label>
               <label><input type="radio" name="mg-mint" value="20" checked><span>20mg <small>STRONG 스트롱</small></span></label>
             </fieldset>
@@ -265,7 +300,7 @@
               <div><dt>여운</dt><dd><span>85</span><i style="--v:.85"></i></dd></div>
             </dl>
             <fieldset class="mg">
-              <legend>니코틴 강도</legend>
+              <legend><b>강도는 당신이 정합니다</b> 니코틴 강도</legend>
               <label><input type="radio" name="mg-berry" value="12"><span>12mg <small>MEDIUM 미디엄</small></span></label>
               <label><input type="radio" name="mg-berry" value="20" checked><span>20mg <small>STRONG 스트롱</small></span></label>
             </fieldset>
@@ -286,7 +321,7 @@
               <div><dt>여운</dt><dd><span>60</span><i style="--v:.60"></i></dd></div>
             </dl>
             <fieldset class="mg">
-              <legend>니코틴 강도</legend>
+              <legend><b>강도는 당신이 정합니다</b> 니코틴 강도</legend>
               <label><input type="radio" name="mg-melon" value="12"><span>12mg <small>MEDIUM 미디엄</small></span></label>
               <label><input type="radio" name="mg-melon" value="20" checked><span>20mg <small>STRONG 스트롱</small></span></label>
             </fieldset>
@@ -298,10 +333,19 @@
     </div>
   </section>
 
-  <!-- 6 · 사용법. flow + reveal. -->
+  <!-- 6 · 사용법. flow + reveal. Three steps against three steps. -->
   <section id="howto" class="sec" data-sc-act="flow">
-    <aside class="rail"><p class="rail__voice">불을 붙이고, 연기를 뱉는다.</p></aside>
-    <div class="sec__body">
+    <div class="sec__cig">
+      <div class="stick">
+        <p class="price__k">담배라면</p>
+        <ol class="steps steps--cig">
+          <li><h3>불을 붙입니다</h3></li>
+          <li><h3>연기를 뱉습니다</h3></li>
+          <li><h3>냄새가 남습니다</h3></li>
+        </ol>
+      </div>
+    </div>
+    <div class="sec__bool">
       <div class="brand">
         <div data-sc-in>
           <h2 class="h2">한 번만 보면<br>바로 쓸 수 있습니다</h2>
@@ -318,33 +362,35 @@
         </figure>
       </div>
 
-      <div class="how">
-        <ol class="steps" data-sc-in data-sc-stagger="60">
-          <li><h3>꺼내기</h3><p>케이스에서 파우치 1개를 꺼냅니다.</p></li>
-          <li><h3>넣기</h3><p>윗입술 안쪽 잇몸 부위에 넣습니다. 처음엔 살짝 따끔할 수 있습니다.</p></li>
-          <li><h3>유지</h3><p>10~40분 그대로 유지합니다. 처음에는 10분 이내를 권장합니다.</p></li>
-          <li><h3>보관</h3><p>사용한 파우치는 케이스 뚜껑에 보관했다가 버리면 됩니다.</p></li>
-        </ol>
-        <div class="how__shots" data-sc-in data-sc-stagger="70">
-          <img src="assets/howto-1-take.webp" width="470" height="362" alt="케이스에서 파우치를 꺼내는 손" loading="lazy">
-          <img src="assets/howto-2-place.webp" width="463" height="362" alt="윗입술 안쪽에 파우치를 넣는 모습" loading="lazy">
-          <img src="assets/howto-3-tin.webp" width="459" height="362" alt="파우치 위에 놓인 BOOL 틴" loading="lazy">
-        </div>
-      </div>
+      <ol class="steps steps--shots" data-sc-in data-sc-stagger="70">
+        <li><img src="assets/howto-1-take.webp" width="470" height="362" alt="케이스에서 파우치를 꺼내는 손" loading="lazy"><h3>꺼내기</h3><p>케이스에서 파우치 1개를 꺼냅니다.</p></li>
+        <li><img src="assets/howto-2-place.webp" width="463" height="362" alt="윗입술 안쪽에 파우치를 넣는 모습" loading="lazy"><h3>넣기</h3><p>윗입술 안쪽 잇몸 부위에 넣습니다. 처음엔 살짝 따끔할 수 있습니다.</p></li>
+        <li><img src="assets/howto-3-tin.webp" width="459" height="362" alt="파우치 위에 놓인 BOOL 틴" loading="lazy"><h3>유지</h3><p>10~40분 그대로 유지합니다. 처음에는 10분 이내를 권장합니다.</p></li>
+        <li><img src="assets/tin-pouches-white.webp" width="1200" height="896" alt="뚜껑을 연 BOOL 틴과 파우치" loading="lazy"><h3>보관</h3><p>사용한 파우치는 케이스 뚜껑에 보관했다가 버리면 됩니다.</p></li>
+      </ol>
 
       <figure class="shot shot--pouches" data-sc-reveal="left" data-sc-reveal-at="0.5 0.78">
         <img src="assets/pouches-wide.webp" width="1584" height="672" alt="틴에서 쏟아지는 BOOL 파우치" loading="lazy">
-        <figcaption>한 입 크기, 약 1g. 위생적 개별 포장</figcaption>
+        <figcaption>한 입 크기, 약 1g. 전혀 거슬리지 않는 사이즈, 하나씩 위생적 개별 포장</figcaption>
       </figure>
     </div>
   </section>
 
   <!-- 7 · 안전 · 품질. flow + parallax in the media column. -->
   <section id="safety" class="sec" data-sc-act="flow">
-    <aside class="rail"><p class="rail__voice">안전한가요? 품질은 어떤가요?</p></aside>
-    <div class="sec__body">
+    <div class="sec__cig">
+      <div class="stick">
+        <p class="price__k">태우면 생기는 것</p>
+        <p class="burnt">연기<br>타르<br>일산화탄소</p>
+        <dl class="facts">
+          <div><dt>일반 담배의 연소 부산물</dt><dd>발생</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="sec__bool">
       <div data-sc-in>
         <h2 class="h2">BOOL은 투명하게 공개합니다</h2>
+        <p class="lede">연소 과정이 없어 타르 · 일산화탄소가 발생하지 않습니다</p>
       </div>
       <ul class="certs" data-sc-in data-sc-stagger="60">
         <li><img src="assets/seal-plant.webp" width="314" height="314" alt="Plant-based 인증 씰" loading="lazy"><div><h3>PLANT-BASED</h3><p>식물성 섬유 100%. 타르 · 일산화탄소 제로</p></div></li>
@@ -367,37 +413,41 @@
     </div>
   </section>
 
-  <!-- 8 · 후기. flow. -->
+  <!-- 8 · 후기. flow. The ones who name the cigarette speak on its side. -->
   <section id="reviews" class="sec" data-sc-act="flow">
-    <aside class="rail"><p class="rail__voice">먼저 써 본 사람들은 뭐라고 하나요?</p></aside>
-    <div class="sec__body">
+    <div class="sec__cig">
+      <ul class="rv rv--cig" data-sc-in data-sc-stagger="60">
+        <li><blockquote>처음엔 낯설었는데 이제 담배보다 편함</blockquote><cite>최** · 5.0</cite></li>
+        <li><blockquote>담배 대용으로 딱이에요. 실내에서 OK</blockquote><cite>윤** · 5.0</cite></li>
+        <li><blockquote>베리 맛이 진짜 맛있어요. 담배 냄새 걱정도 없고!</blockquote><cite>김** · 5.0</cite></li>
+      </ul>
+    </div>
+    <div class="sec__bool">
       <div class="rv__head" data-sc-in>
         <div>
           <h2 class="h2">BOOL을 선택한 이유</h2>
           <p class="lede">실제 사용자들의 솔직한 후기</p>
+          <p class="rv__rate"><b>4.7</b> / 5.0 <span>평균 만족도</span></p>
         </div>
-        <p class="rv__rate"><b>4.7</b> / 5.0 <span>평균 만족도</span></p>
+        <figure class="shot shot--studio"><img src="assets/model-studio.webp" width="896" height="1200" alt="BOOL 틴을 든 모델" loading="lazy"></figure>
       </div>
       <ul class="rv" data-sc-in data-sc-stagger="40">
-        <li><blockquote>베리 맛이 진짜 맛있어요. 담배 냄새 걱정도 없고!</blockquote><cite>김** · 5.0</cite></li>
         <li><blockquote>한 번 쓰면 1시간 가까이 가서 가성비 좋아요</blockquote><cite>이** · 5.0</cite></li>
         <li><blockquote>회의 중에도 눈치 안 보고 쓸 수 있어서 최고</blockquote><cite>박** · 4.5</cite></li>
-        <li><blockquote>처음엔 낯설었는데 이제 담배보다 편함</blockquote><cite>최** · 5.0</cite></li>
         <li><blockquote>치아 변색 걱정 없어서 좋네요</blockquote><cite>정** · 5.0</cite></li>
         <li><blockquote>맛이 오래 지속돼서 만족도 높음</blockquote><cite>강** · 4.5</cite></li>
-        <li><blockquote>담배 대용으로 딱이에요. 실내에서 OK</blockquote><cite>윤** · 5.0</cite></li>
         <li><blockquote>가격도 저렴하고 효과도 좋아요</blockquote><cite>장** · 4.0</cite></li>
         <li><blockquote>맛이 진하고 상쾌해요!</blockquote><cite>조** · 4.5</cite></li>
         <li><blockquote>장거리 운전할 때 너무 편함</blockquote><cite>김** · 5.0</cite></li>
       </ul>
       <p class="note">* 자사 구매 고객 대상 설문 후기 중 일부입니다.</p>
-      <p class="rv__value">1통 16,000원, 담배 대비 1/4 비용. 가성비로도 후회 없는 선택. <a class="link" href="#data">비용 비교 보기</a></p>
+      <p class="rv__value">1통 16,000원, 담배 대비 1/4 비용. 가성비로도 후회 없는 선택. <a class="link" href="#tin">비용 비교 보기</a></p>
     </div>
   </section>
 
   <!-- 9 · FAQ. flow. The question on one side, the answer on the other. -->
   <section id="faq" class="sec sec--faq" data-sc-act="flow">
-    <aside class="rail">
+    <div class="sec__cig">
       <h2 class="rail__h">자주 묻는 질문</h2>
       <div class="faq__q" role="tablist" aria-label="자주 묻는 질문" aria-orientation="vertical">
         <button role="tab" id="q1" aria-controls="a1" aria-selected="true">건강에 안전한가요?</button>
@@ -406,8 +456,8 @@
         <button role="tab" id="q4" aria-controls="a4" aria-selected="false" tabindex="-1">얼마나 오래 사용할 수 있나요?</button>
         <button role="tab" id="q5" aria-controls="a5" aria-selected="false" tabindex="-1">담배보다 저렴한가요?</button>
       </div>
-    </aside>
-    <div class="sec__body">
+    </div>
+    <div class="sec__bool">
       <p class="lede faq__lede">궁금한 점을 해결해 드립니다</p>
       <div class="faq__a">
         <p role="tabpanel" id="a1" aria-labelledby="q1">연소 과정이 없어 타르 · 일산화탄소가 발생하지 않습니다. 식물성 섬유 기반으로 안전성 테스트를 완료했습니다.</p>
@@ -419,27 +469,33 @@
     </div>
   </section>
 
-  <!-- 10 · 문의. pin. The collapse: the cigarette column leaves the screen. -->
-  <section id="contact" class="close" data-sc-act="pin" data-sc-span="1.7"
-           data-split="0.24 0 0.12 0.62" data-split-m="0.08 0 0.12 0.5">
+  <!-- 10 · 문의. pin. The cigarette column returns to half, then leaves the screen. -->
+  <section id="contact" class="close" data-sc-act="pin" data-sc-span="2.3" data-static-split="0"
+           data-split="0:0.3 0.26:0.5 0.38:0.5 0.8:0" data-split-m="0:0 0.26:0.5 0.38:0.5 0.8:0">
     <div data-sc-stage>
       <div class="side side--cig">
-        <p class="close__q" data-sc-cue="0 0.6 0 0.2">BOOL이 궁금하신가요?</p>
+        <div class="close__cig" data-sc-cue="0.06 0.56 0.1 0.12">
+          <p class="hero__kicker">일반 담배 한 개비</p>
+          <p class="close__five">약 5분</p>
+          <p class="close__gone">담배 한 개비의 여운은 짧습니다.</p>
+        </div>
       </div>
       <div class="side side--bool">
+        <div class="hero__glow" aria-hidden="true"></div>
+        <div class="close__tin" aria-hidden="true"><img id="closeTin" src="assets/tin-mint-20.webp" width="508" height="508" alt="" loading="lazy"></div>
         <div class="anchor">
-          <img class="close__img" src="assets/trio-dark.webp" width="1376" height="768" alt="" loading="lazy">
           <div class="close__inner">
-            <h2 class="close__h" data-sc-cue="0.04">나에게 맞는 BOOL을<br>함께 찾아드립니다.</h2>
-            <p class="body" data-sc-cue="0.04">제품 정보와 사용 방법, 맛과 강도 선택이 궁금하시다면 전화로 문의해 주세요.</p>
-            <p class="close__picked" id="picked" data-sc-cue="0.04" hidden></p>
-            <p class="close__tel" data-sc-cue="0.04"><span>전화 상담</span> <a href="tel:0507-1422-0951">0507-1422-0951</a></p>
-            <div class="close__cta" data-sc-cue="0.04">
+            <p class="close__k" data-sc-cue="0.6">BOOL이 궁금하신가요? · 전국 판매 중</p>
+            <h2 class="close__h" data-sc-cue="0.6">나에게 맞는 BOOL을<br>함께 찾아드립니다.</h2>
+            <p class="body" data-sc-cue="0.68">제품 정보와 사용 방법, 맛과 강도 선택이 궁금하시다면 전화로 문의해 주세요.</p>
+            <p class="close__picked" id="picked" data-sc-cue="0.68" hidden></p>
+            <p class="close__tel" data-sc-cue="0.68"><span>전화 상담 · 소비자 문의</span> <a href="tel:0507-1422-0951">0507-1422-0951</a></p>
+            <div class="close__cta" data-sc-cue="0.68">
               <a class="btn" href="tel:0507-1422-0951">전화 걸기</a>
               <a class="link" href="#lineup">라인업 보기</a>
             </div>
           </div>
-          <footer class="foot" data-sc-cue="0.04">
+          <footer class="foot" data-sc-cue="0.74">
             <p>본 제품은 니코틴을 함유하고 있으며, 만 19세 이상 성인만 구매할 수 있습니다. 국내 정식 수입 · 판매 허가 제품입니다.</p>
             <p>© 2026 BOOL KOREA. All rights reserved. boolkorea.com</p>
           </footer>

@@ -32,8 +32,9 @@ decided by the builder from the existing site's own content, not by the user.
 7. **One world or scenes.** Distinct acts inside one persistent two-column
    stage. Not a worldflight.
 8. **Assets.** User: "기존 사진 + 소량 생성". Existing site photography is the
-   base. Generated: two smoke plates and one floating-pouch plate (Higgsfield),
-   plus two background removals of existing brand photos.
+   base. Generated: two smoke plates, one floating-pouch plate and one
+   cigarette still (Higgsfield), plus two background removals of existing
+   brand photos.
 
 Content scope. User: "전부 유지, 재구성". Every section of the current site is
 kept and reordered into the new structure.
@@ -50,17 +51,17 @@ kept and reordered into the new structure.
 ## Feeling curve
 
 ```
-1  Hero, open      unease      two columns, almost still. An ember crawls down the divider
-1  Hero, burnout   relief      PEAK. The ember dies, the smoke clears, the line is shoved left, the tin steps forward
-2  고민             recognition their own worries, in quotes, on the ash side
-3  숫자 (pin)       conviction  5분/60분, 발생/0, 135,000/32,000 trade places and the line is shoved again
-4  한 통            confidence  price and contents as a plain ledger
+1  Hero, open      unease      a real cigarette lies on the line. A countdown starts at 5:00 and the ember starts down
+1  Hero, burnout   relief      PEAK. 0:00, the ember dies, the ash drops, the smoke clears, the line is shoved left, the tin grows into the room
+2  고민             recognition their own worries, in quotes, with what a cigarette costs them beside each
+3  숫자 (pin)       conviction  5분/60분, 발생/0, 135,000/32,000 trade places, drawn to one scale
+4  가격             confidence  two ledgers, then a table whose rows cross the line
 5  라인업           appetite    pick a flavour and a strength, the tin answers the pointer
-6  사용법           ease        four steps, three photographs
-7  안전 · 품질       trust       seals and the safety data sheet
-8  후기             belonging   other people's sentences
+6  사용법           ease        three steps of smoking against four steps with photographs
+7  안전 · 품질       trust       what burning makes, against seals and the safety data sheet
+8  후기             belonging   the reviews that name the cigarette speak from its side
 9  FAQ             settled     the question on one side, the answer on the other
-10 문의 (pin)       resolve     the cigarette column leaves the screen. The clock reads 60:00 and holds
+10 문의 (pin)       resolve     the cigarette column returns to half the screen, then is pushed off it. The clock reads 60:00 and holds
 ```
 
 ## The peak
@@ -86,6 +87,23 @@ the smoke and both clocks.
 ## Clock honesty
 
 The two clocks are an illustration of the site's own figures (일반 담배 한 개비 약
-5분, BOOL 파우치 한 개 10~60분). The cigarette clock stops at 5:00. The BOOL
-clock reaches 60:00 at the end of the page. The page states the 10~60분 range
+5분, BOOL 파우치 한 개 10~60분). The cigarette countdown runs 5:00 to 0:00 and
+stops. The BOOL clock reaches 60:00 at the end of the page. The page states the 10~60분 range
 and the "처음에는 10분 이내" guidance in text.
+
+## Review rounds
+
+An independent supervisor that takes no part in the build judges every round.
+Round 1 verdict: FIX (hero seam at the peak, cigarette column reduced to a
+caption, phone chrome over content, weak peak, dropped source lines). Round 2
+rebuilt the layout: the chrome became a spine with reserved gutters, every act
+carries cigarette-side content taken from the site's own figures, phones stack
+the two grounds and bring the line back for the three pinned acts, the divider
+object is photographic, and the close sweeps from half the screen.
+
+## Cigarette-side copy
+
+Authored, from the site's own table and figures: "담배라면: 불을 붙입니다 /
+연기를 뱉습니다 / 냄새가 남습니다" (the mirror of the site's "불을 붙이지 않아도,
+뱉지 않아도 됩니다" and its table rows 연기 발생, 냄새 강함) and the label "태우면
+생기는 것". Every figure on that side is the site's.

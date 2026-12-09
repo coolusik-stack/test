@@ -1,8 +1,6 @@
-/* BOOL · page-local choreography. Reads scroll, writes four custom properties
+/* BOOL · page-local choreography. Reads scroll, writes five custom properties
    and two clocks. The engine is mounted as shipped and never edited. */
 (() => {
-  ScrollCraft.mount(document.body);
-
   const root = document.documentElement;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,51 +8,83 @@
   const smooth = (t) => t * t * (3 - 2 * t);
   const phone = matchMedia("(max-width: 760px)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const dv = $("#dv"), clockCig = $("#clockCig"), clockBool = $("#clockBool");
   const acts = $$("[data-split]");
   const hero = acts[0];
-  const spec = (el) => ((phone.matches && el.dataset.splitM) || el.dataset.split).split(" ").map(Number);
-  const pad = (n) => String(n).padStart(2, "0");
 
-  /* ---- the split, the burn and the two clocks, all from one scroll read -- */
+  /* Reduced motion: the pinned acts become plain one-screen sections before the
+     engine sees them. No extra scroll, no scrubbed change, same content. */
+  if (reduce) {
+    root.classList.add("static");
+    acts.forEach((el) => {
+      el.setAttribute("data-sc-act", "flow");
+      el.removeAttribute("data-sc-span");
+      $$("[data-sc-cue]", el).forEach((c) => c.removeAttribute("data-sc-cue"));
+      $$("[data-sc-count]", el).forEach((c) => { c.removeAttribute("data-sc-count"); c.removeAttribute("data-sc-count-at"); });
+    });
+  }
+  ScrollCraft.mount(document.body);
+
+  const dv = $("#dv"), burnClock = $("#burnClock"), clockBool = $("#clockBool");
+  const pad = (n) => String(n).padStart(2, "0");
+  /* data-split is a list of progress:position stops for the line in that act */
+  const stops = (el) => ((phone.matches && el.dataset.splitM) || el.dataset.split).split(" ").map((k) => k.split(":").map(Number));
+  const at = (k, p) => {
+    if (p <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) {
+      if (p <= k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * smooth((p - k[i - 1][0]) / (k[i][0] - k[i - 1][0]));
+    }
+    return k[k.length - 1][1];
+  };
+  const BURN = 0.55;   // share of the hero's travel the cigarette lasts
+
+  /* ---- the line, the burn and the clocks, all from one scroll read -------- */
   function read() {
     const vh = innerHeight, y = scrollY;
-    let s = spec(hero)[0];
+    const max = Math.max(root.scrollHeight - vh, 1);
+    if (reduce) {
+      const mid = y + vh / 2;
+      let s = 0;
+      for (const el of $$("main > section")) {
+        if (mid < el.offsetTop) break;
+        const st = (phone.matches && el.dataset.staticSplitM) || el.dataset.staticSplit;
+        s = st !== undefined ? +st : (phone.matches ? 0 : 0.3);
+      }
+      return { s, burn: 0.4, out: 0, gone: clamp(y / (vh * 0.6)), mins: 60 * y / max, left: 300, end: y >= max - 2 };
+    }
+    let s = stops(hero)[0][1];
     for (const el of acts) {
       const top = el.offsetTop;
       if (y < top) break;
-      const [a, b, w0, w1] = spec(el);
-      const p = clamp((y - top) / Math.max(el.offsetHeight - vh, 1));
-      s = a + (b - a) * smooth(clamp((p - w0) / (w1 - w0)));
+      s = at(stops(el), clamp((y - top) / Math.max(el.offsetHeight - vh, 1)));
     }
     const travel = Math.max(hero.offsetHeight - vh, 1);
-    const burnY = 0.6 * travel;
-    const max = Math.max(root.scrollHeight - vh, burnY + 1);
-    const mins = y <= burnY ? (5 * y) / burnY : 5 + 55 * clamp((y - burnY) / (max - burnY));
-    return { s, burn: clamp(y / burnY), out: clamp((y / travel - 0.6) / 0.2), mins, end: y >= max - 2 };
+    const hp = y / travel, burnY = BURN * travel;
+    const burn = clamp(hp / BURN);
+    const mins = y <= burnY ? 5 * burn : 5 + 55 * clamp((y - burnY) / Math.max(max - burnY, 1));
+    return { s, burn, out: clamp((hp - BURN) / 0.12), gone: clamp((hp - 0.93) / 0.07), mins, left: Math.round(300 * (1 - burn)), end: y >= max - 2 };
   }
 
   let shown = null, raf = 0, lastCig = "", lastBool = "";
   function frame() {
     raf = 0;
     const t = read();
-    if (!shown || reduce) shown = t.s;
+    if (shown === null || reduce) shown = t.s;
     else shown += (t.s - shown) * 0.22;
     if (Math.abs(t.s - shown) < 0.0004) shown = t.s; else raf = requestAnimationFrame(frame);
 
     const px = shown * root.clientWidth;
     root.style.setProperty("--split", px.toFixed(1) + "px");
+    root.style.setProperty("--sf", shown.toFixed(4));
     root.style.setProperty("--burn", t.burn.toFixed(4));
     root.style.setProperty("--out", t.out.toFixed(4));
+    root.style.setProperty("--gone", t.gone.toFixed(4));
     root.style.setProperty("--t60", (t.mins / 60).toFixed(4));
-    root.classList.toggle("is-thin", px < 110);
+    root.classList.toggle("is-thin", px < 60);
 
-    const cs = Math.min(300, Math.floor(t.mins * 60));
-    const cig = Math.floor(cs / 60) + ":" + pad(cs % 60);
+    const cig = reduce ? "약 5분" : Math.floor(t.left / 60) + ":" + pad(t.left % 60);
     const bs = t.end ? 3600 : Math.min(3599, Math.floor(t.mins * 60));
     const bool = pad(Math.floor(bs / 60)) + ":" + pad(bs % 60);
-    if (cig !== lastCig) clockCig.textContent = lastCig = cig;
+    if (cig !== lastCig) burnClock.textContent = lastCig = cig;
     if (bool !== lastBool) clockBool.textContent = lastBool = bool;
 
     dv.setAttribute("data-sc-verify-state", Math.round(px) + "|" + cig + "|" + bool + "|" + t.out.toFixed(2));
@@ -63,6 +93,7 @@
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
   addEventListener("scroll", kick, { passive: true });
   addEventListener("resize", kick);
+  addEventListener("load", kick);
   phone.addEventListener("change", () => { shown = null; kick(); });
   frame();
 
@@ -107,12 +138,13 @@
   }
 
   /* ---- the choice carries into the close --------------------------------- */
-  const picked = $("#picked");
+  const picked = $("#picked"), closeTin = $("#closeTin");
   const key = { mint: "mint", berry: "berry", melon: "melon" };
   function announce(panel) {
     const mg = $("input:checked", panel).value;
     picked.textContent = "지금 고른 제품: " + panel.dataset.name + " " + mg + "mg. 전화로 말씀해 주세요.";
     picked.hidden = false;
+    closeTin.src = "assets/tin-" + panel.id.replace("pan-", "") + "-" + mg + ".webp";
   }
   $$(".pan").forEach((panel) => {
     const flavor = key[panel.id.replace("pan-", "")];
@@ -129,13 +161,13 @@
   /* ---- index: close on choose; land pinned acts where their copy is open -- */
   const menu = $(".dv__menu");
   const close = $("#contact");
-  const openClose = () => scrollTo({ top: close.offsetTop + (close.offsetHeight - innerHeight) * 0.92, behavior: "instant" });
+  const openClose = () => scrollTo({ top: close.offsetTop + (close.offsetHeight - innerHeight) * 0.94, behavior: "instant" });
   $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
     menu.open = false;
     if (a.getAttribute("href") === "#contact") { e.preventDefault(); openClose(); }
   }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; $("summary", menu).focus(); } });
   close.addEventListener("focusin", () => {
-    if (scrollY < close.offsetTop + (close.offsetHeight - innerHeight) * 0.6) openClose();
+    if (scrollY < close.offsetTop + (close.offsetHeight - innerHeight) * 0.8) openClose();
   });
 })();
