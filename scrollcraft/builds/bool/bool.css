@@ -414,3 +414,62 @@ fieldset { border: 0; min-width: 0; }
   .smoke, .hero__word, .hero__tinwrap, .hero__pouches, .hero__after, .close__tin { translate: none; }
   .hero__tin, .close__tin { rotate: none; }
 }
+
+/* ---------------------------------------- stacked layout, finer rules -- */
+@media (max-width: 1000px) {
+  /* the tin grows less on small screens so it never reaches the copy */
+  .hero__tinwrap { scale: calc(0.92 + var(--burn) * 0.06 + (0.5 - var(--sf)) * 0.6); }
+  /* the cigarette column's copy leaves before the column gets too narrow to hold it */
+  .hero__kicker, .hero__five { opacity: calc((var(--sf) - 0.28) * 10); }
+  .hero__after { opacity: min(var(--out), calc((var(--sf) - 0.28) * 10)); }
+  .hero__sixty .hero__kicker { opacity: 1; }
+}
+@media (max-width: 1000px) and (max-height: 700px) {
+  .hero__tinwrap { bottom: 26vh; }
+}
+@media (min-width: 700px) and (max-width: 1000px) {
+  .steps--shots, .places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .certs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .certs li { grid-template-columns: minmax(0, 1fr); }
+  .rv { columns: 2; }
+  .rv--cig { columns: 1; }
+}
+/* short and wide: landscape phones, split-screen tablets, small windows */
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .cig { --h: 46vh; top: 24vh; }
+  .hero__copy { top: 9vh; }
+  .hero__h1 { font-size: min(6.2vw, 11vh, 3.2rem); }
+  .hero__sub { font-size: max(0.8rem, min(1rem, 3.6vh)); }
+  .hero__five { font-size: min(11vw, 22vh, 6rem); }
+  .hero__cig { bottom: 8vh; }
+  .hero__tinwrap { right: 4vw; bottom: 12vh; width: 32vh; }
+  .hero__word { font-size: 40vh; bottom: 6vh; }
+  .hero__sixty { top: 50vh; }
+  .hero__six { font-size: min(9vw, 13vh, 4.6rem); }
+  .hero__cta { flex-direction: row; align-items: center; gap: var(--sc-5); bottom: 7vh; }
+  .nums__head { top: 9vh; }
+  .nums__head .h2 { font-size: min(5.6vw, 9vh, 2.8rem); }
+  .nums__slot { top: 64%; }
+  .anchor .nums__v { font-size: min(9.4vw, 18vh, 5.4rem); }
+  .side--cig .nums__v { font-size: min(6vw, 12vh, 3.4rem); }
+  .nums__bar { margin-top: var(--sc-3); }
+  .nums__n { margin-top: var(--sc-2); }
+  .close__tin { display: none; }
+  .close__cig { top: 46%; }
+  .close__five { font-size: min(10vw, 20vh, 5rem); }
+  .close__inner { top: 44%; width: calc(100vw - var(--pad) - var(--sc-gutter)); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: var(--sc-7); align-items: start; }
+  .close__inner > * { grid-column: 1; }
+  .close__h { font-size: min(5vw, 10vh, 3rem); }
+  .close__inner .body { margin-top: var(--sc-3); }
+  .close__tel { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  .close__tel a { font-size: min(5vw, 11vh, 3rem); }
+  .close__cta { grid-column: 2; grid-row: 3 / span 2; margin-top: var(--sc-3); }
+  .foot { bottom: 0.6rem; }
+}
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .close__tel a { white-space: nowrap; font-size: min(4.2vw, 10vh, 2.8rem); }
+}
+@media (max-width: 1000px) {
+  /* the cigarette copy narrows with its column instead of being cut by the line */
+  .hero__cig { max-width: calc(var(--split) - 1rem - var(--padc)); }
+}
