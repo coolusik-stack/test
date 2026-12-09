@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nano-banana-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "kv_namespaces": [
+    // Namespace "nano-banana-mcp-images"; generated images live here.
+    { "binding": "IMAGES", "id": "b5b22148dce044b8804ec914b257d1ab" }
+  ],
+  "vars": {
+    "MODEL": "gemini-nano-banana-3",
+    "IMAGE_TTL_DAYS": "30"
+  }
+  // Secrets (set with `wrangler secret put`, never committed):
+  //   GEMINI_API_KEY, ACCESS_TOKEN
+}
