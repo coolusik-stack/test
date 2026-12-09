@@ -167,7 +167,9 @@ fieldset { border: 0; min-width: 0; }
 .sec__cig { padding-inline: var(--sc-gutter) var(--padc); min-width: 0; }
 .sec__bool { padding-inline: var(--pad) var(--sc-gutter); min-width: 0; max-width: 78rem; display: grid; gap: clamp(2.5rem, 5vw, 4.5rem); align-content: start; }
 .stick { position: sticky; top: 24vh; }
-.lead { font-size: clamp(1.3rem, 1rem + 1.5vw, 2.2rem); font-weight: 650; line-height: 1.45; letter-spacing: -0.025em; max-width: 22em; text-wrap: balance; }
+#why { row-gap: clamp(2.5rem, 4vw, 4rem); }
+.shot--trio { max-width: 46rem; box-shadow: var(--sc-e3); }
+.lead { font-size: clamp(1.3rem, 0.9rem + 2.2vw, 3rem); font-weight: 700; line-height: 1.36; letter-spacing: -0.025em; max-width: 22em; text-wrap: balance; }
 .worry { font-size: var(--sc-t-xl); font-weight: 650; line-height: 1.42; letter-spacing: -0.02em; text-wrap: balance; }
 .worry::before { content: "\201C"; display: block; font-size: 2.2em; line-height: 0.7; color: var(--sc-ink-soft); margin-bottom: 0.1em; }
 .facts { margin-top: var(--sc-6); display: grid; }
@@ -301,7 +303,7 @@ fieldset { border: 0; min-width: 0; }
 .close__five { font-size: clamp(2.6rem, 0.6rem + 6.4vw, 7rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1.02; margin-top: var(--sc-2); color: color-mix(in oklab, var(--sc-ink) 60%, var(--cig)); }
 .close__gone { font-size: var(--sc-t-lg); font-weight: 600; line-height: 1.4; margin-top: var(--sc-4); }
 .close .hero__glow { opacity: calc(0.3 + var(--sc-p, 0) * 0.7); }
-.close__tin { position: absolute; right: 6vw; top: 50%; width: min(30vw, 54vh); translate: 0 calc(-50% + (0.5 - var(--sc-p, 0)) * 60px); scale: calc(0.86 + var(--sc-p, 0) * 0.16); rotate: calc((0.6 - var(--sc-p, 0)) * 8deg);
+.close__tin { position: absolute; right: 6vw; top: 50%; width: min(30vw, 54vh); translate: calc(var(--sf) * 40vw) calc(-50% + (0.5 - var(--sc-p, 0)) * 60px); scale: calc(0.86 + var(--sc-p, 0) * 0.16); rotate: calc((0.6 - var(--sc-p, 0)) * 8deg);
   filter: drop-shadow(0 34px 44px rgba(0, 6, 20, 0.7)); will-change: transform; }
 .close__tin img { display: block; width: 100%; height: auto; }
 .close__inner { position: absolute; left: var(--pad); top: 47%; translate: 0 -50%; width: min(34rem, 40vw); }
@@ -318,7 +320,7 @@ fieldset { border: 0; min-width: 0; }
    The split turns on its side: each act's cigarette band sits above its BOOL
    block, full width, and the spine holds the left edge. The line itself
    returns for the three pinned acts. */
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   :root { --spine: 1.9rem; --pad: 2.25rem; --padc: 2rem; --sc-gutter: 1.1rem; }
   .dv__tag, .dv__clock, .dv__menu summary { font-size: 0.66rem; }
   .dv__tag--cig { right: 0.3rem; } .dv__tag--bool, .dv__clock { left: 0.3rem; }
@@ -329,30 +331,30 @@ fieldset { border: 0; min-width: 0; }
   .smoke--wisps { left: -22%; height: 104%; bottom: -4%; }
   .hero__light { background: radial-gradient(36vh 30vh at var(--split) calc(30vh + var(--burn) * 29vh), rgba(255, 128, 48, 0.3), rgba(255, 110, 40, 0.08) 55%, transparent 78%); }
   .hero__cig { left: 1rem; max-width: calc(50vw - 1rem - var(--padc)); bottom: 9vh; }
-  .hero__five { font-size: 3rem; }
+  .hero__five { font-size: clamp(3rem, 11vw, 6rem); }
   .hero__kicker { font-size: 0.78rem; }
   .hero__after { font-size: 0.95rem; }
   .hero__scrim { width: 50vw; height: 36vh; background: linear-gradient(0deg, color-mix(in oklab, var(--cig) 95%, transparent) 0 64%, transparent); }
   .hero__copy { top: 11vh; width: calc(50vw - var(--pad) - 0.6rem); }
-  .hero__h1 { font-size: 1.5rem; }
-  .hero__sub { display: none; }
+  .hero__h1 { font-size: clamp(1.5rem, 6.2vw, 3.2rem); }
+  .hero__sub { margin-top: var(--sc-3); font-size: clamp(0.8rem, 2.4vw, 1rem); line-height: 1.55; }
   .hero__word { font-size: 31vw; bottom: 22vh; right: -4%; }
   .hero__tinwrap { right: 3vw; bottom: 29vh; width: 42vw; transform-origin: 100% 100%; scale: calc(0.92 + var(--burn) * 0.06 + (0.5 - var(--sf)) * 1.0); }
   .hero__pouches { width: 100vw; -webkit-mask-image: linear-gradient(170deg, transparent 0 30%, #000 50%), linear-gradient(180deg, #000 0 46%, transparent 62%); mask-image: linear-gradient(170deg, transparent 0 30%, #000 50%), linear-gradient(180deg, #000 0 46%, transparent 62%); }
-  .hero__sixty { top: 27vh; }
-  .hero__six { font-size: 2.6rem; }
+  .hero__sixty { top: 35vh; }
+  .hero__six { font-size: clamp(2.6rem, 9vw, 4.6rem); }
   .hero__cta { bottom: 8vh; flex-direction: column; align-items: flex-start; gap: var(--sc-3); }
   .hero__cta .btn { padding: 0.85rem 1.1rem; }
 
   .nums { --unit: 30vw; }
   .nums__head { top: 11vh; width: calc(58vw - var(--pad) - 0.9rem); }
-  .nums__head .h2 { font-size: 1.45rem; }
+  .nums__head .h2 { font-size: clamp(1.45rem, 5.6vw, 2.8rem); }
   .nums__head .lede { font-size: 0.95rem; }
   .side--cig .nums__slot { left: 1rem; width: calc(42vw - 1rem - var(--padc)); }
   .anchor .nums__slot { width: calc(58vw - var(--pad) - 0.9rem); }
-  .anchor .nums__v { font-size: 2.3rem; }
-  .side--cig .nums__v { font-size: 1.5rem; }
-  .nums__k, .nums__n { font-size: 0.8rem; }
+  .anchor .nums__v { font-size: clamp(2.3rem, 9.4vw, 5.4rem); }
+  .side--cig .nums__v { font-size: clamp(1.5rem, 6vw, 3.4rem); }
+  .nums__k, .nums__n { font-size: clamp(0.85rem, 2.2vw, 1rem); }
 
   .sec { display: block; padding-block: 0; background: var(--bool); }
   .sec__cig { background: var(--cig-out); padding: var(--sc-8) var(--sc-gutter) var(--sc-7) var(--pad); }
@@ -380,14 +382,14 @@ fieldset { border: 0; min-width: 0; }
   .sec--faq .sec__bool { min-height: 0; }
 
   .close__cig { left: 1rem; width: calc(50vw - 1rem - var(--padc)); }
-  .close__five { font-size: 2.6rem; }
+  .close__five { font-size: clamp(2.6rem, 10vw, 5rem); }
   .close__gone { font-size: 0.95rem; }
   .close__tin { right: auto; left: 50vw; top: 21vh; width: 46vw; translate: -40% calc(-50% + (0.5 - var(--sc-p, 0)) * 40px); }
   .close__inner { top: 59%; width: calc(100vw - var(--pad) - var(--sc-gutter)); }
   .close__cta { flex-wrap: wrap; }
-  .foot { bottom: 0.9rem; font-size: 0.66rem; }
+  .foot { bottom: 0.9rem; font-size: 0.75rem; line-height: 1.5; }
 }
-@media (max-width: 760px) and (max-height: 700px) {
+@media (max-width: 1000px) and (max-height: 700px) {
   .close__tin { display: none; }
   .close__inner { top: 46%; }
   .hero__tinwrap { bottom: 33vh; width: 36vw; }
@@ -407,7 +409,7 @@ fieldset { border: 0; min-width: 0; }
 .static .hero__after, .static .hero__sixty, .static .close__cig { display: none; }
 .static .hero__five { font-size: clamp(2.4rem, 0.6rem + 5.6vw, 6rem); }
 .static .cig__plume, .static .cig__ember { animation: none; }
-@media (max-width: 760px) { .static .nums { --split: 42vw; } }
+@media (max-width: 1000px) { .static .nums { --split: 42vw; } }
 @media (prefers-reduced-motion: reduce) {
   .smoke, .hero__word, .hero__tinwrap, .hero__pouches, .hero__after, .close__tin { translate: none; }
   .hero__tin, .close__tin { rotate: none; }

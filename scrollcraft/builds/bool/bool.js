@@ -6,7 +6,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = (t) => t * t * (3 - 2 * t);
-  const phone = matchMedia("(max-width: 760px)");
+  const phone = matchMedia("(max-width: 1000px)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const acts = $$("[data-split]");
   const hero = acts[0];
