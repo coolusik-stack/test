@@ -473,3 +473,35 @@ fieldset { border: 0; min-width: 0; }
   /* the cigarette copy narrows with its column instead of being cut by the line */
   .hero__cig { max-width: calc(var(--split) - 1rem - var(--padc)); }
 }
+/* ------------------------------------------------ round 4 corrections -- */
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .hero__pouches { display: none; }
+}
+/* short and wide with room above the action row: the tin rides over it */
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) and (min-height: 500px) {
+  .hero__tinwrap { bottom: calc(7vh + 5.5rem); width: 28vh; transform-origin: 100% 100%; }
+}
+/* small landscape phones: one action, so the tin has the corner to itself */
+@media (max-width: 740px) and (min-aspect-ratio: 1/1) and (max-height: 499px) {
+  .hero__cta a:nth-child(2) { display: none; }
+}
+@media (min-width: 600px) and (max-width: 1000px) and (max-height: 820px) {
+  .close__tin { display: none; }
+}
+@media (max-width: 380px) and (max-aspect-ratio: 1/1) {
+  .hero__tinwrap { width: 35vw; bottom: 30vh; scale: calc(0.92 + var(--burn) * 0.06 + (0.5 - var(--sf)) * 0.3); }
+}
+@media (max-width: 340px) and (max-aspect-ratio: 1/1) {
+  .hero__tinwrap { width: 30vw; bottom: 33vh; }
+}
+@media (max-width: 340px) and (max-aspect-ratio: 1/1) {
+  .hero__sixty { top: 39vh; }
+  .hero__tinwrap { bottom: 30vh; }
+}
+/* wide but portrait windows: the tin is sized by height as well as width */
+@media (min-width: 600px) and (max-width: 1000px) and (max-aspect-ratio: 1/1) {
+  .hero__tinwrap { width: min(42vw, 30vh); }
+}
+@media (min-width: 600px) and (max-width: 1000px) and (max-height: 900px) {
+  .hero__pouches { display: none; }
+}
