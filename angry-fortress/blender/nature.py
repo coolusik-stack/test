@@ -265,17 +265,6 @@ def sunflower():
     return s
 
 
-def clover():
-    s = Sculpt()
-    rng = np.random.default_rng(4)
-    for x, y, h in ((0, 0, 0.2), (0.16, 0.08, 0.15), (-0.13, 0.1, 0.17), (0.04, -0.15, 0.13)):
-        s.add(cone((x * 0.4, y * 0.4, -0.04), (x, y, h), 0.012, 0.01), '#5fae3a', 0.004, edge=0.006)
-        for k in range(3):
-            a = k * 120 + rng.uniform(0, 100)
-            s.add(ell((x + 0.055 * math.cos(math.radians(a)), y + 0.055 * math.sin(math.radians(a)), h + 0.01), (0.056, 0.048, 0.013), rot(0, -12, a)), '#6cc244', 0.004, edge=0.006)
-    return s
-
-
 def leaf_litter():
     """Four fallen leaves lying about. White: tinted."""
     s = Sculpt()
@@ -424,14 +413,18 @@ def isle(seed, part):
     return s
 
 
-DECOR = dict(flower=(lambda: flower(), 150, 1), flower2=(lambda: flower(tulip=True), 130, 1), sunflower=(sunflower, 330, 0.7), clover=(clover, 130, 1), litter=(leaf_litter, 72, 0.8),
-             shroom=(lambda: mushroom('#ffffff', 0.17, 0.36, sit=0.0), 130, 1), glowshroom=(glowshroom, 200, 1), pebbles=(lambda: pebbles(3), 72, 0.8),
+DECOR = dict(flower=(lambda: flower(), 260, 1), flower2=(lambda: flower(tulip=True), 200, 1), sunflower=(sunflower, 330, 0.7), litter=(leaf_litter, 72, 0.8),
+             shroom=(lambda: mushroom('#ffffff', 0.17, 0.36, sit=0.0), 200, 1), glowshroom=(glowshroom, 200, 1), pebbles=(lambda: pebbles(3), 72, 0.8),
              rock1=(lambda: rock(1), 110, 0.7), rock2=(lambda: rock(5, (0.6, 0.4, 0.3)), 110, 0.7), rock3=(lambda: rock(9, (0.4, 0.42, 0.55)), 110, 0.7),
              tooth1=(lambda: tooth(2), 110, 0.6), tooth2=(lambda: tooth(4, True), 110, 0.6), icicle=(icicle, 96, 0.6), roots=(lambda: roots(2), 150, 0.6), vine=(lambda: vine(3), 260, 0.7),
              moss=(moss, 90, 0.7), snow=(snow_cap, 72, 0.6))
 
+# pale things that the game tints share one picture, coloured plants another: small pieces of white and
+# green side by side would bleed into each other when seen from afar
+PALE = ('litter', 'pebbles', 'rock1', 'rock2', 'rock3', 'tooth1', 'tooth2', 'icicle', 'moss', 'snow')
+
 if __name__ == '__main__':
-    which = [a for a in sys.argv[1:] if not a.startswith('-')] or ['trees', 'decor', 'isles', 'crowns']
+    which = [a for a in sys.argv[1:] if not a.startswith('-')] or ['trees', 'plants', 'rocks', 'isles', 'crowns']
     for w in which:
         reset()
         look = dict(cols=5, cell=280)
@@ -450,8 +443,10 @@ if __name__ == '__main__':
         else:
             k = Kit(w)
             for n, (f, b, d) in DECOR.items():
+                if (n in PALE) != (w == 'rocks'):
+                    continue
                 k.add(n, f(), b, 0.008 if n in ('flower', 'flower2', 'clover', 'litter') else 0.011 if b < 200 else 0.011, d)
-            obs = k.make(1024, ao=0.7, ao_dist=0.25, extrude=0.02, normal=False)
+            obs = k.make(1024, ao=0.7, ao_dist=0.25, extrude=0.02, normal=False, margin=0.012 if w == 'plants' else 0.006)
         export(os.path.join(RAW, w + '.glb'), obs)
         if '--look' in sys.argv:
             sheet(obs, os.path.join(TMP, w + '.png'), 5, 280, eye=(0.7, -2.9, 0.9) if w in ('trees', 'crowns') else (1.6, -2.4, 1.0))

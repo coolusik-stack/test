@@ -5,11 +5,11 @@ import { GLTFLoader } from '../../vendor/GLTFLoader.js';
 import { stylise } from './style.js';
 
 const BASE = new URL('../../assets/3d/', import.meta.url).href;
-const KITS = ['hats', 'cart', 'nuts', 'blocks', 'props', 'trees', 'decor', 'isles', 'crowns'];
+const KITS = ['hats', 'cart', 'nuts', 'blocks', 'props', 'trees', 'plants', 'rocks', 'isles', 'crowns'];
 const FOLK = ['tori', 'dart', 'bambo'];
-const PICS = { leaves: true, ground: false, groundn: false, clouds: true, puffs: true };
+const PICS = { leaves: true, ground: false, groundn: false, grass: false, clouds: true, puffs: true };
 
-export const lib = { geo: {}, mat: {}, tex: {}, folk: {}, ready: false };
+export const lib = { geo: {}, kit: {}, mat: {}, tex: {}, folk: {}, ready: false };
 let loading = null;
 
 // Vertices come packed as small integers with a scale on their node: unpack them, so a model can be
@@ -44,6 +44,7 @@ export function loadAssets(onProgress) {
     s.scene.traverse((o) => {
       if (!o.isMesh) return;
       lib.geo[o.name] = unpack(o);
+      lib.kit[o.name] = k;
       lib.mat[k] ||= o.material;
     });
     const m = lib.mat[k];

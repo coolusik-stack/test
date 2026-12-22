@@ -527,7 +527,7 @@ class Kit:
         self.things.append((name, sc, budget, res, detail, tint))
         return self
 
-    def make(self, size=1024, ao=0.8, ao_dist=0.4, samples=24, normal=True, extrude=0.02, look=None):
+    def make(self, size=1024, ao=0.8, ao_dist=0.4, samples=24, normal=True, extrude=0.02, margin=0.004):
         his, los, x = [], [], 0.0
         for name, sc, budget, res, detail, _ in self.things:
             v, f = sc.mesh(res)
@@ -552,7 +552,7 @@ class Kit:
                 v.co = Vector((at, 0, 0)) + (v.co - Vector((at, 0, 0))) * detail
             tags.append(len(lo.data.vertices))
         one = join([l[0] for l in los], self.name)
-        unwrap(one, 62, 0.004)
+        unwrap(one, 62, margin)
         o = 0
         for (lo, at, detail), n in zip(los, tags):
             for v in one.data.vertices[o:o + n]:

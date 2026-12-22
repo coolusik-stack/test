@@ -55,7 +55,9 @@ class Squirrel {
     if (hat === 'crown') { this.hat.material = (lib.mat.crown ||= Object.assign(lib.mat.hats.clone(), { metalness: 0.35, roughness: 0.35 })); }
     this.gaze = { yaw: 0, pitch: 0 };
     this.rest = {};
-    for (const n of ['armL', 'armR', 'foreL', 'foreR']) this.rest[n] = this.bones[n].position.clone();
+    // bones that get turned by hand after each frame of a move: a move only writes what it changes,
+    // so they are first put back to where it left them
+    for (const n of ['head', 'eyeL', 'eyeR', 'armL', 'armR', 'foreL', 'foreR']) this.rest[n] = this.bones[n].quaternion.clone();
   }
 
   act(name) {
@@ -118,13 +120,22 @@ class Squirrel {
     arm.scale.y = 1 + (clamp(d / L, 0.75, 2.1) - 1) * w;
   }
 
-  update(dt) { this.mixer.update(dt); }
+  update(dt) {
+    for (const n in this.rest) this.bones[n].quaternion.copy(this.rest[n]);
+    this.mixer.update(dt);
+    for (const n in this.rest) this.rest[n].copy(this.bones[n].quaternion);
+  }
 
-  finish() {
+  // Heads and eyes cheat toward the audience, as on a stage: seen from the side a true gaze would
+  // show only the whites. `us` is how much; `cam` the camera's position.
+  finish(cam, us = 1) {
     const g = this.gaze;
-    this.turn('head', g.yaw * 0.55, g.pitch * 0.5);
-    this.turn('eyeL', g.yaw * 0.5, g.pitch * 0.5);
-    this.turn('eyeR', g.yaw * 0.5, g.pitch * 0.5);
+    this.root.updateWorldMatrix(true, false);
+    this.root.worldToLocal(A.copy(cam));
+    const to = Math.atan2(-A.z, A.x), head = g.yaw * 0.55 + clamp(to * 0.28, -0.5, 0.5) * us, eye = g.yaw * 0.3 + clamp((to - head) * 0.4, -0.5, 0.5);
+    this.turn('head', head, g.pitch * 0.5);
+    this.turn('eyeL', eye, g.pitch * 0.45);
+    this.turn('eyeR', eye, g.pitch * 0.45);
   }
 }
 
@@ -230,7 +241,7 @@ class Captain {
     const [move, speed] = this.mood(g);
     s.play(move, move === 'aim' ? 0.12 : move === 'fire' || move === 'hit' ? 0.06 : 0.22, speed);
     s.update(dt);
-    s.root.rotation.y = damp(s.root.rotation.y, this.pull > 0.03 ? -0.12 : -0.42, 6, dt); // a little toward us
+    s.root.rotation.y = damp(s.root.rotation.y, this.pull > 0.03 ? -0.3 : -0.8, 6, dt); // a little toward us
     // what it watches: the nut in the air, else the other side; sometimes us
     const live = g.projectiles.find((P) => !P.dead), o = g.players.find((w) => w !== p);
     let gx, gy;
@@ -238,7 +249,7 @@ class Captain {
     else if (live) { const w = live.body.getPosition(); s.look((w.x - q.x) * f, w.y - q.y - 1, 1.2, dt); }
     else if (o && !g.over && Math.sin(g.time * 0.7 + p.id * 2) > -0.35) { const w = o.body.getPosition(); s.look((w.x - q.x) * f, w.y - q.y, 3, dt); }
     else s.look(3, 1.2, 5, dt);
-    s.finish();
+    s.finish(this.folk.eye, this.pull > 0.03 ? 0.6 : 1);
     this._sling(aiming, f, q, dt);
   }
 
@@ -250,10 +261,10 @@ class Captain {
     const tw = this.twang * Math.sin(g.time * 55) * 0.28;
     let x = rest.x + f * tw, y = rest.y, z = 0;
     if (aiming) {
-      const d = this.pull * MAX_PULL * 0.92;
+      const d = this.pull * MAX_PULL * 0.62;
       x = rest.x - Math.cos(g.aim.angle) * d;
       y = rest.y - Math.sin(g.aim.angle) * d;
-      z = smooth(this.pull, 0.05, 0.6) * 0.62;
+      z = smooth(this.pull, 0.05, 0.6) * 0.56;
     }
     this.px = this.px == null || !aiming ? x : damp(this.px, x, 30, dt);
     this.py = this.py == null || !aiming ? y : damp(this.py, y, 30, dt);
@@ -357,7 +368,7 @@ class Mate {
     if (live) { const w = live.body.getPosition(); s.look((w.x - this.root.position.x) * f, w.y - this.root.position.y, 1.5, dt); }
     else if (m.pose === 'peek') s.look(1, -1.2, 0.5, dt);
     else s.look(3, 0.8 + Math.sin(g.time * 0.6 + m.variant * 3), 3 * Math.sin(g.time * 0.43 + m.variant), dt);
-    s.finish();
+    s.finish(this.folk.eye);
   }
 
   dispose() { this.folk.scene.remove(this.root); this.s.mixer.stopAllAction(); }
@@ -384,7 +395,8 @@ export class Folk {
     if (c && c.squad) for (const pair of c.squad) for (const m of pair) this.mates.push(new Mate(m, this));
   }
 
-  sync(dt) {
+  sync(dt, camera) {
+    this.eye = camera.position;
     this.g.players.forEach((p, i) => {
       // a friend's look can arrive after the match has started
       const who = lib.folk[p.look?.who] ? p.look.who : TEAM_WHO[p.team ? 1 : 0];

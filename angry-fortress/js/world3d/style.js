@@ -11,12 +11,12 @@ export function stylise() {
   done = true;
   const C = THREE.ShaderChunk;
   // light wraps a little past the edge of the lit side, so shade falls off gently
-  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(
-    'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-    'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.28 ) / 1.28 );',
-  );
+  // (highlights keep the true angle: at a grazing one their formula blows up unless light fades to nothing there)
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment
+    .replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = dotNL * directLight.color;\n\tvec3 wrapped = saturate( ( dot( geometryNormal, directLight.direction ) + 0.28 ) / 1.28 ) * directLight.color;')
+    .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert', 'reflectedLight.directDiffuse += wrapped * BRDF_Lambert');
   C.opaque_fragment = `#ifdef STANDARD
-    float rimK = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+    float rimK = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
     vec3 rimUp = vec3( viewMatrix[1].xyz );
     outgoingLight += diffuseColor.rgb * rimK * ( 0.35 + 0.65 * saturate( dot( normal, rimUp ) * 0.6 + 0.4 ) ) * RIM_LIGHT;
   #endif
@@ -86,10 +86,11 @@ export function foliage(map, cell, dark, light, { sway = 0.06, grass = false, ro
         }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDark, uLight; uniform float uFade;')
       .replace('#include <color_fragment>', `
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), 0.3 );
         #if defined( USE_INSTANCING_COLOR )
           diffuseColor.rgb *= mix( uDark, uLight, saturate( vColor.b * 1.2 ) );
         #else
-          diffuseColor.rgb *= mix( uDark, uLight, vColor.b ) * ( 0.45 + 0.72 * vColor.r ) * 1.15;
+          diffuseColor.rgb *= mix( uDark, uLight, vColor.b ) * ( 0.62 + 0.5 * vColor.r ) * 1.12;
         #endif
         if ( uFade < 0.99 ) { vec2 q = mod( floor( gl_FragCoord.xy ), 4.0 ); float d = mod( q.x * 5.0 + q.y * 7.0 + q.x * q.y * 3.0, 16.0 ) / 16.0; if ( d > uFade ) discard; }`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\n vec3 nonPerturbedNormal = normal;\n float faceDirection = 1.0;');

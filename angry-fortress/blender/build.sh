@@ -16,7 +16,8 @@ gear.py nuts
 blocks.py blocks
 blocks.py props
 nature.py trees
-nature.py decor
+nature.py plants
+nature.py rocks
 nature.py isles
 nature.py crowns
 textures.py leaves

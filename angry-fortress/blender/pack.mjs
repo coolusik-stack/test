@@ -11,7 +11,7 @@ const [out, ...files] = process.argv.slice(2);
 for (const f of files) {
   const before = statSync(f).size;
   const doc = await io.read(f);
-  const max = /hats|cart|nuts|decor|isles/.test(f) ? 512 : 1024;
+  const max = /hats|cart|nuts|rocks|isles/.test(f) ? 512 : 1024;
   await doc.transform(
     dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.TEXTURE, PropertyType.MATERIAL] }),
     resample({ tolerance: 2e-4 }),

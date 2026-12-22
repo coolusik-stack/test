@@ -207,7 +207,9 @@ export class Land {
         for (const h of cr) { const d = Math.hypot(h.x - x, h.y - y) - h.r; if (d < 0.9) burn = Math.max(burn, 1 - Math.max(0, d) / 0.9); }
         // tucked-in places are darker: how open is it a metre off the surface?
         const ao = clamp(0.35 + 0.65 * clamp(t.sample(x + gx * 1.1, y + gy * 1.1) + (Math.abs(gz) > 0.4 ? 1 : 0) + 0.25, 0, 1), 0, 1) * (this.cave[kk] && z < -1.4 ? 0.45 : 1);
-        aux.push(bare ? 0 : 1 - smooth(sc, 0.2, 0.6), Math.max(this.du[kk], this.du[kk + 1]), burn, ao);
+        // a slope or an end wall is no lip: turf hangs only below level ground
+        const du = this.du, l = du[kk], r = du[kk + 1], wall = F[kk - 1] >= 0 || F[kk + 2] >= 0 || F[kk] >= 0 || F[kk + 1] >= 0 ? 1 : smooth(Math.max(Math.abs(r - l), Math.abs(du[kk - 1] - l), Math.abs(du[kk + 2] - r)) / cell, 0.7, 1.5);
+        aux.push(bare ? 0 : 1 - smooth(sc, 0.2, 0.6), Math.max(l, r) + (Math.abs(z) < 1.2 || Math.abs(gx) > 0.5 ? wall * 0.9 : wall * 0.3), burn, ao);
         pnt.push(pc.r, pc.g, pc.b, pa);
       }
       V[n0 + NZ - 1] = -1;
@@ -256,7 +258,7 @@ export class Land {
     const kind = { strata: 1, slabs: 2, shards: 3, roots: 4 }[st.rock] || 0;
     const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
     const U = {
-      tG: { value: lib.tex.ground }, tN: { value: lib.tex.groundn },
+      tG: { value: lib.tex.ground }, tN: { value: lib.tex.groundn }, tR: { value: lib.tex.grass },
       cGrass: { value: col(st.grass) }, cGrassD: { value: col(st.grassDark) }, cGrassL: { value: col(st.grassLight || st.grass) },
       cDirt: { value: col(st.dirt) }, cDirtD: { value: col(st.dirtDark) }, cDirtL: { value: col(st.dirtLight || st.dirt) },
       cA: { value: col(tones[0]) }, cB: { value: col(tones[1 % tones.length]) }, cC: { value: col(tones[2 % tones.length]) },
@@ -267,7 +269,7 @@ export class Land {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux;\nattribute vec4 paint;\nvarying vec4 vAux;\nvarying vec4 vPaint;\nvarying vec3 vW;\nvarying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAux = aux; vPaint = paint; vW = position; vWN = normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D tG, tN;
+        uniform sampler2D tG, tN, tR;
         uniform vec3 cGrass, cGrassD, cGrassL, cDirt, cDirtD, cDirtL, cA, cB, cC, cPeb;
         varying vec4 vAux; varying vec4 vPaint; varying vec3 vW; varying vec3 vWN;
         float hsh( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
@@ -280,6 +282,7 @@ export class Land {
         vec3 q = vW * 0.24;
         vec3 tz = texture2D( tG, q.xy ).rgb, tx = texture2D( tG, q.zy + 0.37 ).rgb, ty = texture2D( tG, q.xz + 0.71 ).rgb;
         vec3 T = tz * bl.z + tx * bl.x + ty * bl.y;
+        T.b = texture2D( tR, q.xy * 1.1 ).r * bl.z + texture2D( tR, q.zy * 1.1 + 0.37 ).r * bl.x + texture2D( tR, q.xz * 1.1 + 0.71 ).r * bl.y;
         vec2 bz = texture2D( tN, q.xy ).rg - 0.5, bx = texture2D( tN, q.zy + 0.37 ).rg - 0.5, by = texture2D( tN, q.xz + 0.71 ).rg - 0.5;
         float big = nse( vW.xy * 0.45 + vW.z * 0.3 ), mid = nse( vW.xz * 1.3 + vW.y );
         float du = vAux.y + ( big - 0.5 ) * 0.9;
@@ -306,7 +309,7 @@ export class Land {
         // grass over the top, its edge hanging in tufts down the sides
         float lipN = nse( vec2( vW.x * 3.1 + vW.z * 2.7, vW.y * 0.6 ) ) * 0.6 + nse( vec2( vW.x * 8.0 + vW.z * 7.0, 1.0 ) ) * 0.4;
         float lip = smoothstep( 0.03, -0.03, vAux.y - 0.16 - lipN * 0.5 );
-        float topK = smoothstep( 0.42, 0.62, wn.y + ( T.b - 0.6 ) * 0.4 );
+        float topK = smoothstep( 0.5, 0.7, wn.y + ( T.b - 0.6 ) * 0.4 );
         float grassK = clamp( max( topK, lip * step( -0.35, wn.y ) ) * smoothstep( 0.35, 0.65, vAux.x + ( mid - 0.5 ) * 0.3 ), 0.0, 1.0 );
         vec3 gr = mix( cGrassD, cGrass, smoothstep( 0.35, 0.68, T.b + ( mid - 0.5 ) * 0.16 ) );
         gr = mix( gr, cGrassL, smoothstep( 0.6, 0.95, T.b + ( big - 0.5 ) * 0.35 ) * 0.75 );
@@ -314,12 +317,17 @@ export class Land {
         base = mix( base, gr, grassK );
         base *= mix( 1.0, 0.72, smoothstep( 0.0, 0.22, vAux.y - 0.16 - lipN * 0.5 ) * smoothstep( 0.55, 0.22, vAux.y - 0.16 - lipN * 0.5 ) * vAux.x * ( 1.0 - topK ) ); // the lip's shadow
         vec3 pcol = vPaint.rgb * ( 0.62 + 0.55 * mix( T.r, T.b, 0.5 ) );
+        // a mushroom cap has its white spots
+        float capK = step( 0.5, vPaint.r ) * step( vPaint.g, 0.12 ) * smoothstep( 0.1, 0.5, wn.y );
+        vec2 sc = vW.xz * 0.9 + vec2( 0.0, 0.5 * floor( vW.x * 0.9 ) ); vec2 si2 = floor( sc );
+        float sr = length( ( fract( sc ) - 0.5 - 0.22 * ( vec2( hsh( si2 ), hsh( si2 + 5.0 ) ) - 0.5 ) ) ) - 0.12 - 0.17 * hsh( si2 + 9.0 );
+        pcol = mix( pcol, vec3( 0.95, 0.9, 0.82 ) * ( 0.7 + 0.45 * T.b ), capK * smoothstep( 0.03, -0.02, sr ) );
         base = mix( base, pcol, vPaint.a );
         // fresh soil round a crater, charred at the rim
         base = mix( base, mix( cDirtD, vec3( 0.05, 0.03, 0.02 ), 0.35 ) * ( 0.45 + 0.9 * T.r ), vAux.z * 0.8 );
         base *= vAux.w;
         diffuseColor.rgb = base;
-        float bump = mix( 1.5, 0.35, grassK ) * ( 1.0 - vPaint.a * 0.6 );
+        float bump = mix( 1.5, 0.0, grassK ) * ( 1.0 - vPaint.a * 0.6 );
         gNrm = normalize( wn + bump * ( vec3( bz, 0.0 ) * bl.z + vec3( 0.0, bx.y, bx.x ) * bl.x + vec3( by.x, 0.0, by.y ) * bl.y ) );`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( gNrm, 0.0 ) ).xyz );');
     };

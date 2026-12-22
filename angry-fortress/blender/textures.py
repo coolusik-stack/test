@@ -1,7 +1,7 @@
 """Pictures the game's materials use. python textures.py [leaves|ground|clouds|puffs]
   leaves.webp  4x2 cells, near-white so the map tints them: broad, blossom, maple, ginkgo / pine, grass, fern, fluff
-  ground.webp  tiling, packed: r = rock shade, g = stone or soil, b = grass shade
-  groundn.webp tiling, packed: rg = rock bumps, ba.. b = grass bumps' brightness
+  ground.webp  tiling, packed: r = rock shade, g = stone or soil; grass.webp the grass seen from above
+  groundn.webp tiling, packed: rg = rock bumps
   clouds.webp  2x2 cumulus clouds, puffs.webp 4x2 smoke and fire puffs (both with alpha)"""
 import sys
 from PIL import Image, ImageFilter
@@ -287,7 +287,9 @@ def ground():
         acc = np.where(L_ > 0, L_, acc)
         cov = np.maximum(cov, L_ > 0)
     g = g + (blur(acc, 0.6) - 0.5) * 0.34 * blur(cov.astype(float), 0.6) - 0.08 * (1 - blur(cov.astype(float), 1.5))
-    save('ground.webp', np.stack([shade, blur(mask, 0.6), np.clip(g, 0, 1)], 2), 88)
+    save('ground.webp', np.stack([shade, blur(mask, 0.6), shade], 2), 88)
+    g = np.clip(g, 0, 1)
+    save('grass.webp', np.stack([g, g, g], 2), 82)  # on its own: packed with the stones it would pick up their outlines
     s = 5.0
     nx, ny = np.clip(0.5 - gx * s, 0, 1), np.clip(0.5 + gy * s, 0, 1)
     save('groundn.webp', np.stack([nx, ny, np.clip(0.5 + h * 0.9, 0, 1)], 2), 88)

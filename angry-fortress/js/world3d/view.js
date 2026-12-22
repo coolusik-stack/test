@@ -113,12 +113,12 @@ export class World3D {
     this.dir.update(dt, vw, vh, shx, shy);
     const cam = this.dir.cam;
     g.players.forEach((p, i) => { const q = p.body.getPosition(); this.focus[i].set(q.x, q.y + 0.6, 0); });
-    this.folk.sync(dt);
+    this.folk.sync(dt, cam);
     this.blocks.sync();
     this.trees.sync(dt, cam, this.focus);
     this.props.sync(dt);
     this.sky.sync(dt, cam, this.dir.look);
-    this.fx.sync(dt, cam);
+    this.fx.sync(dt, cam, this.dir.s.dist.v);
     // the sun follows the camera so shadows stay sharp where you look
     const s = this.sun, sc = s.shadow.camera, dist = this.dir.s.dist.v, R = clamp(dist * 0.72, 14, 46), texel = (2 * R) / s.shadow.mapSize.x;
     const L = this.dir.look, snap = (v) => Math.round(v / texel) * texel;

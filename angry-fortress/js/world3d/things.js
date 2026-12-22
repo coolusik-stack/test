@@ -219,9 +219,12 @@ export class Trees {
     this.homes = game.forest.homes.map((h) => this._home(h));
   }
 
+  // leaf colours, cooled by moonlight on a night map
+  tone(c) { const o = col(c); return this.g.theme.night ? o.lerp(col('#1f5a66'), 0.5).multiplyScalar(0.85) : o; }
+
   crownMat(kind) {
     const [cell, a, b] = KIND[kind] || KIND.oak, key = 'k' + kind;
-    return (this.mats[key] ||= foliage(lib.tex.leaves, cell, col(a), col(b), { sway: 0.07 }));
+    return (this.mats[key] ||= foliage(lib.tex.leaves, cell, this.tone(a), this.tone(b), { sway: 0.07 }));
   }
 
   _tree(T) {
@@ -232,11 +235,11 @@ export class Trees {
     tr.castShadow = tr.receiveShadow = true;
     g.add(tr);
     // its own material, so one tree can shiver or fade alone
-    const mat = foliage(lib.tex.leaves, cell, col(a), col(b), { sway: 0.07 });
+    const mat = foliage(lib.tex.leaves, cell, this.tone(a), this.tone(b), { sway: 0.07 });
     const c = new THREE.Mesh(lib.geo[crown], mat);
     if (pine) { c.scale.set(R / 1.62, (R * 1.75) / 4.4, R / 1.62); c.position.y = T.h - R * 0.95; } else { const k = R / 2.02; c.scale.set(k, k * (crown === 'crown_tall' ? 0.92 : 0.9), k); c.position.y = T.h + R * 0.06; }
     c.rotation.y = hash(T.seed || 1, 3) * 6;
-    c.castShadow = c.receiveShadow = true;
+    c.castShadow = true;
     g.add(c);
     // the branch the beehive hangs from
     if (T.hive) {
@@ -273,10 +276,10 @@ export class Trees {
     tr.scale.x = f;
     g.add(tr);
     const [cell, a, b] = pine ? (th.season === 'winter' ? ['pine', '#4d7f82', '#f6fbff'] : ['pine', '#1c5236', '#62a862']) : HOME_LEAF[th.season] || HOME_LEAF.summer;
-    const mat = foliage(lib.tex.leaves, cell, col(a), col(b), { sway: 0.08 });
+    const mat = foliage(lib.tex.leaves, cell, this.tone(a), this.tone(b), { sway: 0.08 });
     const c = new THREE.Mesh(lib.geo[pine ? 'crown_homepine' : 'crown_home'], mat);
     c.position.y = pine ? 4.7 : 7.7;
-    c.castShadow = c.receiveShadow = true;
+    c.castShadow = true;
     g.add(c);
     const lad = new THREE.Mesh(lib.geo.ladder, lib.mat.trees);
     lad.position.set(-f * 0.55, 0, pine ? 1.35 : 1.5);

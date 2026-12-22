@@ -14,7 +14,7 @@ function tuft(cards = 3, w = 0.62, h = 0.42) {
     const a = (k / cards) * Math.PI, cx = Math.cos(a), cz = Math.sin(a), i = pos.length / 3;
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const s = (u - 0.5) * w * (1 + v * 0.15), lean = v * 0.08;
-      pos.push(cx * s - cz * lean, v * h - 0.03, cz * s + cx * lean);
+      pos.push(cx * s - cz * lean, v * h - 0.07, cz * s + cx * lean);
       nor.push(0, 1, 0.15);
       uv.push(u, v);
       c.push(0.72 + 0.28 * v, 0.5, 0.35 + 0.65 * v);
@@ -40,7 +40,6 @@ export class Plants {
     const st = game.theme.ground, th = game.theme;
     const dk = mixc(st.grassDark, st.grass, 0.45), lt = mixc(st.grass, st.grassLight || st.grass, 0.55);
     this.winter = th.season === 'winter';
-    const leafK = { spring: 'broad', summer: 'broad', autumn: 'broad', winter: 'pine' }[th.season] || 'broad';
     this.sets = {};
     const add = (key, geo, mat, max, shadow = false) => {
       const m = new THREE.InstancedMesh(geo, mat, max);
@@ -56,16 +55,16 @@ export class Plants {
     const fol = (...a) => { const m = foliage(L, ...a); this.mats.push(m); return m; };
     add('grass', tuft(low ? 2 : 3), fol('grass', dk, lt, { sway: 0.05, grass: true }), low ? 1400 : 3200);
     add('fern', tuft(3, 1.05, 0.8), fol('fern', mixc(st.grassDark, '#1e5a20', 0.3), mixc(st.grass, st.grassLight || st.grass, 0.3), { sway: 0.05, grass: true }), 160);
-    add('bush', lib.geo.bush, fol(leafK, mixc(st.grassDark, '#1a5a24', 0.15), mixc(st.grass, st.grassLight || st.grass, 0.15), { sway: 0.03 }), 160, true);
-    const d = lib.mat.decor;
-    for (const [k, max] of [['flower', 200], ['flower2', 140], ['sunflower', 90], ['clover', 160], ['litter', 220], ['shroom', 120], ['glowshroom', 90], ['pebbles', 120], ['snow', 120]]) add(k, lib.geo[k], d, max, k === 'sunflower');
-    for (const k of ['rock1', 'rock2', 'rock3']) add(k, lib.geo[k], d, 110, true);
-    for (const [k, max] of [['tooth1', 120], ['tooth2', 120], ['icicle', 200], ['roots', 110], ['vine', 130], ['moss', 260]]) add(k, lib.geo[k], d, max, k[0] === 't');
+    add('bush', lib.geo.bush, this.winter ? fol('broad', col(th.night ? '#5a7a9c' : '#a8c4da'), col(th.night ? '#b4cbe6' : '#ffffff'), { sway: 0.03 }) : fol('broad', mixc(st.grassDark, '#1a5a24', 0.15), mixc(st.grass, st.grassLight || st.grass, 0.15), { sway: 0.03 }), 160, true);
+    const own = (k) => lib.mat[lib.kit[k]];
+    for (const [k, max] of [['flower', 200], ['flower2', 140], ['sunflower', 90], ['litter', 220], ['shroom', 120], ['glowshroom', 90], ['pebbles', 120], ['snow', 120]]) add(k, lib.geo[k], own(k), max, k === 'sunflower');
+    for (const k of ['rock1', 'rock2', 'rock3']) add(k, lib.geo[k], own(k), 110, true);
+    for (const [k, max] of [['tooth1', 120], ['tooth2', 120], ['icicle', 200], ['roots', 110], ['vine', 130], ['moss', 260]]) add(k, lib.geo[k], own(k), max, k[0] === 't');
     if (this.sets.glowshroom) {
-      this.glow = d.clone();
+      this.glow = own('glowshroom').clone();
       this.glow.emissive.set('#66ffe8');
       this.glow.emissiveIntensity = th.night ? 1.1 : 0.35;
-      this.glow.emissiveMap = d.map;
+      this.glow.emissiveMap = this.glow.map;
       this.sets.glowshroom.material = this.glow;
       this.mats.push(this.glow);
     }
@@ -121,10 +120,10 @@ export class Plants {
         const kind = decor[Math.floor(hash(s, 14 + k) * decor.length)];
         const v = 0.8 + 0.5 * hash(s, 16 + k);
         if (kind === 'fern' || kind === 'needles') lay('fern', z, v * (front ? 0.62 : 0.95));
-        else if (kind === 'bush') { if (!front && free(x)) lay('bush', z, v * 1.25, null, 0.12); else lay('clover', z, v * 1.3); }
+        else if (kind === 'bush') { if (!front && free(x)) lay('bush', z, v * 1.25, null, 0.12); else lay('bush', z, v * 0.42, null, 0.06); }
         else if (kind === 'flower') { const f = flowers[Math.floor(hash(s, 18 + k) * flowers.length)]; lay(hash(s, 20) < 0.6 ? 'flower' : 'flower2', z, v * 1.15, c.copy(col(f))); }
         else if (kind === 'sunflower') { if (!front) lay('sunflower', z, v); else lay('flower', z, v, c.set('#ffd24d')); }
-        else if (kind === 'clover') lay('clover', z, v * 1.4);
+        else if (kind === 'clover') lay('bush', z, v * 0.38, null, 0.05);
         else if (kind === 'mushroom') lay('shroom', z, v * 1.1, c.copy(col(shroomC[Math.floor(hash(s, 18 + k) * shroomC.length)])));
         else if (kind === 'glowshroom') lay('glowshroom', z, v * 1.5, c.copy(col(shroomC[Math.floor(hash(s, 18 + k) * shroomC.length)])));
         else if (kind === 'leaves') lay('litter', z, v * 1.2, c.copy(col(leaves[Math.floor(hash(s, 18 + k) * leaves.length)])), 0);

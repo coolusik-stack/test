@@ -68,7 +68,7 @@ export class Fx {
     this.mesh.renderOrder = 40;
     scene.add(this.mesh);
     // solid bits: chipped stones, tinted to what broke
-    this.rocks = new THREE.InstancedMesh(lib.geo.rock1, lib.mat.decor, ROCKS);
+    this.rocks = new THREE.InstancedMesh(lib.geo.rock1, lib.mat.rocks, ROCKS);
     this.rocks.frustumCulled = false;
     this.rocks.castShadow = true;
     scene.add(this.rocks);
@@ -121,7 +121,8 @@ export class Fx {
 
   flash(x, y, r) { this.lightT = 1; this.lightK = r; this.light?.position.set(x, y + 0.6, 2.2); }
 
-  sync(dt, camera) {
+  sync(dt, camera, dist = 24) {
+    this.dist = dist;
     const g = this.g, parts = g.fx?.parts || [], c = this.c;
     this.n = 0;
     this.r = 0;
@@ -203,7 +204,8 @@ export class Fx {
     if (a && !a.ai && ['aim', 'remote'].includes(g.state)) {
       const G = g.guidePoints ? g.guidePoints(cur) : null;
       if (G) {
-        G.pts.forEach(([x, y], i) => { const k = 1 - i / G.max, s = 0.17 + 0.15 * k; this.put(x, y, 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#ffffff'), 0.35 + 0.6 * k); });
+        const big = Math.max(1, this.dist / 24); // dots stay visible from afar
+        G.pts.forEach(([x, y], i) => { const k = 1 - i / G.max, s = (0.17 + 0.15 * k) * big; this.put(x, y, 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#ffffff'), 0.35 + 0.6 * k); });
         if (G.hit) { const s = 0.75 + 0.1 * Math.sin(g.time * 8); this.put(G.hit[0], G.hit[1], 0.3, s, s, 0, CELLS.ring, 0, this.rgb('#ff5a46'), 0.95); }
       }
     }
