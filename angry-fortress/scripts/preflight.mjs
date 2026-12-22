@@ -53,12 +53,13 @@ else {
 }
 
 // everything the game loads works offline: no remote fonts, every script in the offline cache
-const shipped = ['index.html', 'css/style.css', ...readdirSync(join(root, 'js')).map((f) => 'js/' + f)];
+const scripts = readdirSync(join(root, 'js'), { recursive: true }).map(String).filter((f) => f.endsWith('.js'));
+const shipped = ['index.html', 'css/style.css', ...scripts.map((f) => 'js/' + f)];
 const remote = shipped.filter((f) => /fonts\.(googleapis|gstatic)\.com/.test(read(f)));
 check(!remote.length, 'no Google Fonts requests (fonts ship with the game)', `still loading fonts from Google: ${remote.join(', ')}`);
 const sw = read('sw.js');
-const missing = readdirSync(join(root, 'js')).filter((f) => f.endsWith('.js') && !sw.includes(`./js/${f}`));
-check(!missing.length, 'every script is in the offline cache (sw.js)', `sw.js does not cache ${missing.join(', ')}`);
+const missing = [...scripts.map((f) => 'js/' + f), ...readdirSync(join(root, 'assets/3d')).map((f) => 'assets/3d/' + f)].filter((f) => !sw.includes(`./${f}`));
+check(!missing.length, 'every script and 3D model is in the offline cache (sw.js)', `sw.js does not cache ${missing.join(', ')}`);
 
 // iOS project basics
 const plist = read('ios/App/App/Info.plist');

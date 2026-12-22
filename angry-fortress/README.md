@@ -148,9 +148,9 @@ ES 모듈을 쓰므로 `file://`로 직접 열면 동작하지 않습니다. 정
 | `js/obstacles.js` | 숲 장애물(나무·거미줄·민들레·매달린 벌집·바구니) 배치와 반응, 마을 나무 |
 | `js/levels.js` · `js/config.js` | 맵 테마·요새 설계도·소품, 밸런스 수치 |
 | `vendor/planck.min.js` | Box2D 계열 물리 엔진 planck.js 1.4 (MIT) |
-| `js/r3d.js` | 3D 화면(시험, 전투 준비의 `화면: 3D`): 같은 2D 게임을 옆에서 본 3D 디오라마로 그림. 섬은 두께 있는 덩어리(만화식 명암·외곽선·그림자, 앞면은 지금 그림), 요새 블록·나무는 3D, 다람쥐·도토리·효과는 2D로 그 위에. 물리·턴·온라인은 그대로, 켤 때만 불러옴 |
-| `js/r3dcam.js` | 3D 카메라(시험, `화면: 3D 카메라`): 세상 전부 3D(다람쥐·수레·도토리·집나무를 도형으로 만들어 만화식 명암·외곽선, 구름 바다). 카메라가 움직임: 조준은 어깨 뒤에서 상대 섬 쪽으로, 날아가는 동안 도토리를 따라, 떨어지면 가까이, 그 밖엔 비스듬히 위에서 전체. 판은 2D 그대로라 어디를 눌러도 당겨 쏠 수 있음 |
-| `vendor/three.module.min.js` | 3D 그리기 라이브러리 three.js r170 (MIT, `vendor/three.LICENSE`), 3D 화면을 켤 때만 불러옴 |
+| `js/world3d/` | 3D 화면(기본): 물리·턴·CPU·온라인은 그대로 두고 그리기만 맡음. `view.js`(전체), `land.js`(입체 섬, 파인 곳만 다시 깎음), `plants.js`(풀·덤불·매달린 뿌리), `folk.js`(대장·수레·깡단, 표정과 동작), `things.js`(블록·견과·나무·소품), `sky.js`(하늘·구름 바다·물·날씨), `fx.js`(폭발·자국·조준선), `director.js`(카메라: 화면에 꼭 들어와야 할 것과 방향만 정하면 거리는 화면 비율로 계산), `portrait.js`(메뉴·HUD 그림도 같은 모델로 촬영). WebGL이 없거나 너무 느린 폰은 2D로 돌아감. `?look=2d`·`?look=3d`로 고정 |
+| `assets/3d/`, `blender/` | 3D 모델과 질감(약 5MB). 전부 `blender/`의 파이썬 스크립트가 만든 것: `./build.sh`로 처음부터 다시 만들 수 있음(Blender 5.3 파이썬 모듈) |
+| `vendor/three.module.min.js` | 3D 그리기 라이브러리 three.js r170 (MIT, `vendor/three.LICENSE`)과 모델 읽기(GLTFLoader 등) |
 | `vendor/peerjs.min.js` | WebRTC 연결 라이브러리 PeerJS 1.5 (MIT, `vendor/peerjs.LICENSE`), 친구 대결 때만 불러옴 |
 | `dev/` | 아트 미리보기, 사운드 테스트, 아이콘·공유 이미지 생성 페이지 |
 
