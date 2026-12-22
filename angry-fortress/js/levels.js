@@ -511,6 +511,7 @@ for (const [id, b] of Object.entries(BACKDROP)) {
   THEMES[id] = {
     ...t,
     backdrop: b.shape,
+    tint: b.tint,
     sun: b.sun ? { ...t.sun, x: b.sun[0], y: b.sun[1] } : t.sun,
     sky: tint ? t.sky.map((c, i) => hexMix(c, tint[i][0], tint[i][1])) : t.sky,
     far: b.far || t.far,

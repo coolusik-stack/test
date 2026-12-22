@@ -1,0 +1,402 @@
+// The captains in their carts and the 깡단 pair beside each: skinned models with moves made in
+// Blender, blended by what is happening, with eyes and heads that follow the action.
+import * as THREE from '../../vendor/three.module.min.js';
+import { clone } from '../../vendor/SkeletonUtils.js';
+import { lib } from './assets.js';
+import { damp, clamp, smooth, glossy } from './style.js';
+import { MAX_PULL, CART_R } from '../config.js';
+
+export const TEAM_COL = ['#ff5a34', '#2f9bf0'];
+const TEAM_WHO = ['tori', 'bambo'];
+const PAINT = { wood: ['#c68a50', '#b87c44'], red: ['#e2503a', '#c9a06a'], sky: ['#58b2ee', '#e8d2a4'], leaf: ['#7ccc52', '#d8b070'], gold: ['#ffc832', '#ffe070'], berry: ['#e84a86', '#f2d2b0'] };
+const HAT_Y = 1.19, HAT_X = 0.045; // where a hat sits, in the model's own space (its head bone's rest pose)
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), A = V(), B = V(), C = V(), M = new THREE.Matrix4();
+
+// One squirrel: play(name) crossfades to a move; aim/gaze steer bones on top of it.
+class Squirrel {
+  constructor(who, team, hat, { shadows = true } = {}) {
+    const src = lib.folk[who] || lib.folk.tori;
+    this.root = clone(src.scene);
+    this.bones = {};
+    this.root.traverse((o) => {
+      if (o.isBone) this.bones[o.name] = o;
+      if (o.isMesh) {
+        o.castShadow = shadows;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+        if (o.material.userData.gloss) {
+          if (!lib.mat['face' + who]) { lib.mat['face' + who] = glossy(o.material.clone()); }
+          o.material = lib.mat['face' + who];
+        }
+      }
+    });
+    this.mixer = new THREE.AnimationMixer(this.root);
+    this.acts = {};
+    this.src = src;
+    this.now = null;
+    // hat and headband ride on the head
+    this.head = this.bones.head;
+    this.root.updateMatrixWorld(true);
+    const toHead = this.head.matrixWorld.clone().invert().multiply(this.root.matrixWorld);
+    const wear = (geo, x, y, s = 1) => {
+      const m = new THREE.Mesh(geo, lib.mat.hats);
+      m.applyMatrix4(M.makeTranslation(x, y, 0).multiply(new THREE.Matrix4().makeScale(s, s, s)).premultiply(toHead));
+      m.castShadow = shadows;
+      m.receiveShadow = true;
+      this.head.add(m);
+      return m;
+    };
+    const grow = who === 'bambo' ? 1.02 : 1;
+    this.hat = wear(lib.geo['hat_' + hat] || lib.geo.hat_acorn, HAT_X, HAT_Y, grow);
+    this.band = wear(lib.geo.band, HAT_X, HAT_Y - 0.005, grow);
+    const bm = (lib.mat['band' + team] ||= Object.assign(lib.mat.hats.clone(), { color: new THREE.Color(TEAM_COL[team]) }));
+    this.band.material = bm;
+    if (hat === 'crown') { this.hat.material = (lib.mat.crown ||= Object.assign(lib.mat.hats.clone(), { metalness: 0.35, roughness: 0.35 })); }
+    this.gaze = { yaw: 0, pitch: 0 };
+    this.rest = {};
+    for (const n of ['armL', 'armR', 'foreL', 'foreR']) this.rest[n] = this.bones[n].position.clone();
+  }
+
+  act(name) {
+    if (!this.acts[name]) {
+      const clip = this.src.clips[name] || this.src.clips.idle;
+      const a = this.mixer.clipAction(clip);
+      if (['fire', 'hit', 'salute'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+      this.acts[name] = a;
+    }
+    return this.acts[name];
+  }
+
+  play(name, fade = 0.2, speed = 1, restart = false) {
+    if (this.now === name && !restart) { this.act(name).timeScale = speed; return; }
+    const next = this.act(name), prev = this.now && this.acts[this.now];
+    next.reset();
+    next.timeScale = speed;
+    next.enabled = true;
+    next.setEffectiveWeight(1);
+    next.play();
+    if (prev && prev !== next) prev.crossFadeTo(next, fade, false);
+    else if (!prev) next.time = 0;
+    this.now = name;
+  }
+
+  // turn head and eyes toward a point in the model's own space
+  look(tx, ty, tz, dt, k = 1) {
+    const yaw = clamp(Math.atan2(-tz, Math.max(0.05, tx)), -0.9, 0.9) * k, pitch = clamp(Math.atan2(ty, Math.hypot(tx, tz)), -0.6, 0.7) * k;
+    this.gaze.yaw = damp(this.gaze.yaw, yaw, 7, dt);
+    this.gaze.pitch = damp(this.gaze.pitch, pitch, 7, dt);
+  }
+
+  // rotate a bone about the model's axes, on top of the move being played
+  turn(bone, yaw, pitch) {
+    const b = this.bones[bone];
+    if (!b) return;
+    b.parent.updateWorldMatrix(true, false);
+    this.root.updateWorldMatrix(true, false);
+    M.copy(this.root.matrixWorld).invert().multiply(b.parent.matrixWorld);
+    M.decompose(A, Q, B); // parent's rotation in model space
+    Q2.setFromEuler(new THREE.Euler(0, yaw, pitch, 'YZX'));
+    b.quaternion.premultiply(Q).premultiply(Q2).premultiply(Q.invert());
+  }
+
+  // point an arm at a world position, stretching like rubber if it has to
+  reach(side, target, w) {
+    const arm = this.bones['arm' + side], fore = this.bones['fore' + side];
+    if (w <= 0.001) { arm.scale.y = 1; return; }
+    arm.parent.updateWorldMatrix(true, false);
+    A.copy(target);
+    arm.parent.worldToLocal(A).sub(arm.position);
+    const d = A.length();
+    A.normalize();
+    C.set(0, 1, 0); // bones run along their own Y
+    Q.setFromUnitVectors(C, A);
+    arm.quaternion.slerp(Q, w);
+    Q2.identity();
+    fore.quaternion.slerp(Q2, w);
+    const L = 0.55;
+    arm.scale.y = 1 + (clamp(d / L, 0.75, 2.1) - 1) * w;
+  }
+
+  update(dt) { this.mixer.update(dt); }
+
+  finish() {
+    const g = this.gaze;
+    this.turn('head', g.yaw * 0.55, g.pitch * 0.5);
+    this.turn('eyeL', g.yaw * 0.5, g.pitch * 0.5);
+    this.turn('eyeR', g.yaw * 0.5, g.pitch * 0.5);
+  }
+}
+
+// ---------------------------------------------------------------- captains
+class Captain {
+  constructor(p, folk) {
+    this.p = p;
+    this.folk = folk;
+    const who = lib.folk[p.look?.who] ? p.look.who : TEAM_WHO[p.team ? 1 : 0];
+    this.key = who + p.look?.hat + p.look?.cart;
+    this.root = new THREE.Group();
+    this.tilt = new THREE.Group();
+    this.root.add(this.tilt);
+    const paint = PAINT[p.look?.cart] || PAINT.wood, gold = p.look?.cart === 'gold';
+    const part = (geo, color, k) => {
+      const mat = color ? (lib.mat['cart' + color + k] ||= Object.assign(lib.mat.cart.clone(), { color: new THREE.Color(color), metalness: gold ? 0.3 : 0, roughness: gold ? 0.38 : 0.8 })) : lib.mat.cart;
+      const m = new THREE.Mesh(lib.geo[geo], mat);
+      m.castShadow = m.receiveShadow = true;
+      this.tilt.add(m);
+      return m;
+    };
+    part('cart_tub', paint[0], gold);
+    part('cart_rim', paint[1], gold);
+    part('cart_base');
+    if (p.look?.cart === 'berry') part('cart_berries');
+    this.wheels = [];
+    for (const [x, z] of [[-0.44, 0.52], [0.42, 0.52], [-0.44, -0.52], [0.42, -0.52]]) {
+      const w = part('cart_wheel');
+      w.position.set(x, -0.47, z);
+      this.wheels.push(w);
+    }
+    this.sling = part('sling');
+    this.s = new Squirrel(who, p.team ? 1 : 0, p.look?.hat || 'acorn');
+    this.s.root.position.set(-0.1, -0.1, 0);
+    this.s.root.scale.setScalar(0.95);
+    this.tilt.add(this.s.root);
+    // rubber bands and the leather pouch
+    const band = (lib.mat.band ||= new THREE.MeshStandardMaterial({ color: '#8a3522', roughness: 0.6 }));
+    this.bands = [0, 1].map(() => { const m = new THREE.Mesh(folk.bandGeo, band); m.castShadow = true; folk.scene.add(m); return m; });
+    this.pouch = new THREE.Mesh(folk.pouchGeo, (lib.mat.pouch ||= new THREE.MeshStandardMaterial({ color: '#7a4a28', roughness: 0.85, side: THREE.DoubleSide })));
+    this.pouch.castShadow = true;
+    folk.scene.add(this.pouch);
+    this.nut = null;
+    this.lean = 0;
+    this.pull = 0;
+    this.twang = 0;
+    this.squash = 0;
+    this.vy = 0;
+    this.flip = p.facing < 0 ? -1 : 1;
+    folk.scene.add(this.root);
+  }
+
+  mood(g) {
+    const p = this.p;
+    if (p.dead) return ['dizzy', 1];
+    if (p.falling || p.padFlight) return [p.padFlight ? 'cheer' : 'scared', 1.2];
+    if (p.hurtT > 0.3 && this.s.now !== 'hit') { this.squash = 1; return ['hit', 1.1]; }
+    if (this.s.now === 'hit' && p.hurtT > 0.02) return ['hit', 1.1];
+    if (this.pull > 0.03) return ['aim', 1];
+    if (this.fireT > 0) return ['fire', 1.15];
+    if (g.over) return p.mood === 'happy' ? ['cheer', 1] : ['sad', 1];
+    if (p.moving) return ['drive', 1.3];
+    if (p.mood === 'happy') return ['cheer', 0.9];
+    if (p.mood === 'scared') return ['scared', 1];
+    if (p.hp < 25) return ['sad', 0.8];
+    return ['idle', 1];
+  }
+
+  sync(dt) {
+    const g = this.folk.g, p = this.p, s = this.s;
+    const gone = p.dead && p.fell;
+    this.root.visible = !gone;
+    for (const o of [...this.bands, this.pouch]) o.visible = !gone;
+    if (this.nut) this.nut.visible = false;
+    if (gone) return;
+    const q = p.body.getPosition(), v = p.body.getLinearVelocity();
+    const f = p.facing < 0 ? -1 : 1;
+    // turning round: a quick flat spin
+    this.flip = damp(this.flip, f, 16, dt);
+    const k = Math.abs(this.flip) < 0.12 ? 0.12 * f : this.flip;
+    // landing squashes, a blow squashes, springs settle
+    if (this.vy < -4 && v.y > -1) this.squash = Math.min(1, -this.vy / 10);
+    this.vy = v.y;
+    this.squash = damp(this.squash, 0, 6, dt);
+    const sq = Math.sin(this.squash * Math.PI) * 0.16 * (this.squash > 0.02 ? 1 : 0);
+    this.root.position.set(q.x, q.y - CART_R * sq, 0);
+    this.root.scale.set(k * (1 + sq * 0.5), 1 - sq, 1 + sq * 0.5);
+    // lie along the slope it stands on
+    const t = g.terrain, yl = t.surfaceY(q.x - 0.45, q.y + 0.6), yr = t.surfaceY(q.x + 0.45, q.y + 0.6);
+    let a = yl > 0 && yr > 0 && Math.abs(q.y - CART_R - (yl + yr) / 2) < 0.7 ? clamp(Math.atan2(yr - yl, 0.9), -0.55, 0.55) : clamp(v.y * 0.03 * Math.sign(v.x || 1), -0.5, 0.5);
+    this.lean = damp(this.lean, a, 9, dt);
+    this.tilt.rotation.z = this.lean * f;
+    if (p.moving) this.tilt.position.y = Math.abs(Math.sin(g.time * 13)) * 0.035; else this.tilt.position.y = damp(this.tilt.position.y, 0, 10, dt);
+    for (const w of this.wheels) w.rotation.z = -p.wheel * f;
+    // aiming
+    const mine = p === g.players[g.turn];
+    const aiming = mine && g.aim && ['aim', 'ai-aim', 'remote'].includes(g.state);
+    const was = this.pull;
+    this.pull = aiming ? g.aim.power : 0;
+    if (was > 0.1 && !aiming) { this.twang = 1; this.fireT = g.state === 'flight' ? 0.95 : 0; }
+    this.fireT = Math.max(0, (this.fireT || 0) - dt);
+    this.twang = damp(this.twang, 0, 3.2, dt);
+    const [move, speed] = this.mood(g);
+    s.play(move, move === 'aim' ? 0.12 : move === 'fire' || move === 'hit' ? 0.06 : 0.22, speed);
+    s.update(dt);
+    s.root.rotation.y = damp(s.root.rotation.y, this.pull > 0.03 ? -0.12 : -0.42, 6, dt); // a little toward us
+    // what it watches: the nut in the air, else the other side; sometimes us
+    const live = g.projectiles.find((P) => !P.dead), o = g.players.find((w) => w !== p);
+    let gx, gy;
+    if (aiming && this.pull > 0.05) { gx = Math.cos(g.aim.angle) * f; gy = Math.sin(g.aim.angle); s.look(gx * 4, gy * 4, 0.6, dt); }
+    else if (live) { const w = live.body.getPosition(); s.look((w.x - q.x) * f, w.y - q.y - 1, 1.2, dt); }
+    else if (o && !g.over && Math.sin(g.time * 0.7 + p.id * 2) > -0.35) { const w = o.body.getPosition(); s.look((w.x - q.x) * f, w.y - q.y, 3, dt); }
+    else s.look(3, 1.2, 5, dt);
+    s.finish();
+    this._sling(aiming, f, q, dt);
+  }
+
+  // bands from the two prongs to the pouch, stretched back beside the cheek as you pull
+  _sling(aiming, f, q, dt) {
+    const g = this.folk.g, p = this.p, s = this.s;
+    this.root.updateMatrixWorld(true);
+    const rest = { x: q.x + f * 0.78, y: q.y + 1.02 };
+    const tw = this.twang * Math.sin(g.time * 55) * 0.28;
+    let x = rest.x + f * tw, y = rest.y, z = 0;
+    if (aiming) {
+      const d = this.pull * MAX_PULL * 0.92;
+      x = rest.x - Math.cos(g.aim.angle) * d;
+      y = rest.y - Math.sin(g.aim.angle) * d;
+      z = smooth(this.pull, 0.05, 0.6) * 0.62;
+    }
+    this.px = this.px == null || !aiming ? x : damp(this.px, x, 30, dt);
+    this.py = this.py == null || !aiming ? y : damp(this.py, y, 30, dt);
+    this.pz = damp(this.pz || 0, z, 20, dt);
+    const P = this.folk.tmp.set(this.px, this.py, this.pz);
+    const back = V(this.px - rest.x, this.py - rest.y, this.pz);
+    if (back.length() < 0.05) back.set(-f, 0, 0);
+    back.normalize();
+    this.pouch.position.copy(P).addScaledVector(back, 0.12);
+    this.pouch.quaternion.setFromUnitVectors(A.set(0, 0, 1), back);
+    for (let i = 0; i < 2; i++) {
+      const tip = this.sling.localToWorld(V(0.78, 1.1, i ? 0.36 : -0.36));
+      const side = V().crossVectors(back, A.set(0, 1, 0));
+      if (side.length() < 0.1) side.set(0, 0, 1);
+      side.normalize().multiplyScalar(side.z > 0 === !!i ? 0.24 : -0.24);
+      const end = V().copy(P).add(side);
+      const b = this.bands[i], L = tip.distanceTo(end);
+      b.position.copy(tip).add(end).multiplyScalar(0.5);
+      b.quaternion.setFromUnitVectors(A.set(0, 1, 0), end.sub(tip).normalize());
+      const th = clamp(1.25 - L * 0.3, 0.55, 1.2);
+      b.scale.set(th, L, th);
+    }
+    // the nut waiting in it
+    const show = p === g.players[g.turn] && !p.dead && ['aim', 'ai-think', 'ai-move', 'ai-aim', 'intro', 'remote'].includes(g.state);
+    if (show) {
+      const type = 'nut_' + p.sel;
+      if (!this.nut || this.nutType !== type) {
+        if (this.nut) this.folk.scene.remove(this.nut);
+        this.nut = new THREE.Mesh(lib.geo[type] || lib.geo.nut_acorn, lib.mat.nuts);
+        this.nut.castShadow = true;
+        this.nutType = type;
+        this.folk.scene.add(this.nut);
+      }
+      this.nut.visible = true;
+      this.nut.position.copy(P).addScaledVector(back, -0.08);
+      const an = aiming ? Math.atan2(Math.sin(g.aim.angle), Math.cos(g.aim.angle) * f) : Math.sin(g.time * 2) * 0.06;
+      this.nut.scale.set(f, 1, 1);
+      this.nut.rotation.set(0, 0, an * f);
+    } else if (this.nut) this.nut.visible = false;
+    // hands: one draws the pouch, the other braces the fork
+    const w = smooth(this.pull, 0.04, 0.2);
+    const near = 'R', far = 'L'; // (mirrored with the body, so the near hand is always the camera's side)
+    s.reach(near, B.copy(this.pouch.position).add(V(0, -0.05, 0.12)), w);
+    s.reach(far, this.sling.localToWorld(V(0.76, 0.42, -0.1)), w * 0.9);
+  }
+
+  dispose() {
+    this.folk.scene.remove(this.root, this.pouch, ...this.bands);
+    if (this.nut) this.folk.scene.remove(this.nut);
+    this.s.mixer.stopAllAction();
+  }
+}
+
+// ---------------------------------------------------------------- the 깡단 pair
+const POSE = { idle: 'idle', nibble: 'idle', cheer: 'cheer', shout: 'fire', push: 'run', tumble: 'hit', salute: 'salute', scared: 'scared', cling: 'scared', dance: 'cheer', cry: 'sad', flex: 'flex', sit: 'sit', peek: 'idle' };
+
+class Mate {
+  constructor(m, folk) {
+    this.m = m;
+    this.folk = folk;
+    const who = lib.folk[m.p.look?.who] ? m.p.look.who : TEAM_WHO[m.p.team ? 1 : 0];
+    this.s = new Squirrel(who, m.p.team ? 1 : 0, 'acorn');
+    this.root = new THREE.Group();
+    this.root.add(this.s.root);
+    this.size = m.slot === 'hat' ? 0.34 : 0.46;
+    this.flip = m.p.facing || 1;
+    folk.scene.add(this.root);
+  }
+
+  sync(dt, cap) {
+    const m = this.m, p = m.p, s = this.s, g = this.folk.g;
+    const gone = (p.fell && p.dead) || !isFinite(m.x);
+    this.root.visible = !gone;
+    if (gone) return;
+    const f = p.facing < 0 ? -1 : 1;
+    this.flip = damp(this.flip, f, 14, dt);
+    const k = Math.abs(this.flip) < 0.15 ? 0.15 * f : this.flip;
+    const riding = m.slot === 'hat';
+    if (riding && m.pose !== 'tumble') {
+      // sits on whatever the captain's head is doing
+      cap.s.hat.updateWorldMatrix(true, false);
+      A.set(0, 0, 0);
+      const h = cap.s.hat.geometry.boundingBox.max.y;
+      A.set(-0.02, Math.min(0.5, h * 0.62), 0).applyMatrix4(cap.s.hat.matrixWorld);
+      this.root.position.copy(A);
+      cap.s.hat.getWorldQuaternion(Q);
+      this.root.rotation.z = cap.tilt.rotation.z * 0.7;
+    } else {
+      const z = riding ? 0.1 : m.pose === 'push' || m.cling ? 0 : 0.55;
+      this.z = damp(this.z ?? z, z, 6, dt);
+      this.root.position.set(m.x + m.ox, -(m.y + m.oy) + (m.cling ? -0.35 : 0), this.z);
+      this.root.rotation.z = m.pose === 'tumble' ? -m.t * 11 * f : 0;
+      if (m.pose === 'tumble') this.root.position.y += 0.3;
+    }
+    this.root.scale.set(this.size * k, this.size, this.size);
+    const clip = m.pose === 'push' && !p.moving ? 'idle' : POSE[m.pose] || 'idle';
+    s.play(clip, 0.14, clip === 'run' ? 1.6 : 1 + 0.15 * m.variant);
+    s.update(dt * (1 + m.variant * 0.1));
+    s.root.rotation.y = damp(s.root.rotation.y, m.pose === 'push' ? 0 : -0.75, 6, dt);
+    const live = g.projectiles.find((P) => !P.dead);
+    if (live) { const w = live.body.getPosition(); s.look((w.x - this.root.position.x) * f, w.y - this.root.position.y, 1.5, dt); }
+    else if (m.pose === 'peek') s.look(1, -1.2, 0.5, dt);
+    else s.look(3, 0.8 + Math.sin(g.time * 0.6 + m.variant * 3), 3 * Math.sin(g.time * 0.43 + m.variant), dt);
+    s.finish();
+  }
+
+  dispose() { this.folk.scene.remove(this.root); this.s.mixer.stopAllAction(); }
+}
+
+export class Folk {
+  constructor(game, scene) {
+    this.g = game;
+    this.scene = scene;
+    this.tmp = V();
+    this.bandGeo = new THREE.CylinderGeometry(0.036, 0.036, 1, 7, 1);
+    // the pouch: a cupped oval of leather opening toward the fork (-Z of its own axes)
+    this.pouchGeo = new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
+    this.pouchGeo.rotateX(Math.PI / 2);
+    this.pouchGeo.scale(1.0, 0.62, 0.8);
+    this.pouchGeo.translate(0, 0, -0.14);
+    this.caps = game.players.map((p) => new Captain(p, this));
+    this.mates = [];
+    this._crew();
+  }
+
+  _crew() {
+    const c = this.g.crew;
+    if (c && c.squad) for (const pair of c.squad) for (const m of pair) this.mates.push(new Mate(m, this));
+  }
+
+  sync(dt) {
+    this.g.players.forEach((p, i) => {
+      // a friend's look can arrive after the match has started
+      const who = lib.folk[p.look?.who] ? p.look.who : TEAM_WHO[p.team ? 1 : 0];
+      if (this.caps[i].key !== who + p.look?.hat + p.look?.cart) { this.caps[i].dispose(); this.caps[i] = new Captain(p, this); }
+      this.caps[i].sync(dt);
+    });
+    for (const m of this.mates) m.sync(dt, this.caps[m.m.p.id]);
+  }
+
+  dispose() {
+    for (const c of [...this.caps, ...this.mates]) c.dispose();
+    this.bandGeo.dispose();
+    this.pouchGeo.dispose();
+  }
+}

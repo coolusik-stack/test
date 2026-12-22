@@ -24,7 +24,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 const canvas = $('#game');
 const settings = Object.assign(
-  { sfx: true, music: true, vibe: true, difficulty: 'normal', wind: 'normal', timer: '0', guide: 'on', theme: 'oak', bo: '3', look: '2d' },
+  { sfx: true, music: true, vibe: true, difficulty: 'normal', wind: 'normal', timer: '0', guide: 'on', theme: 'oak', bo: '3', view: '3d' },
   storage.get('af.settings', {}),
 );
 // maps from older versions were renamed when the game moved into the forest
@@ -32,15 +32,19 @@ if (settings.theme !== 'random' && !THEMES[settings.theme]) settings.theme = 'oa
 const record = Object.assign({ wins: 0, losses: 0, pvp: 0, fw: 0, fl: 0 }, storage.get('af.record', {}));
 const seen = Object.assign({ tutorial: false, trained: false }, storage.get('af.seen', {}));
 
-// 3D look (trial): a drawing-only option, loaded on first use (?look=3d forces it, for checks)
+// The 3D world (js/world3d): drawing only. Its code and models load in the background; until they
+// are in, and where there is no WebGL, the match is drawn in 2D. ?look=2d or 3d forces one (checks).
 const forcedLook = new URLSearchParams(location.search).get('look');
-const r3dModules = {};
-const lookNow = () => forcedLook || settings.look;
-const want3d = () => lookNow() === '3d' || lookNow() === '3dcam';
+const want3d = () => (forcedLook || settings.view) !== '2d';
+let world3d = null; // the module, once everything it needs has loaded
+let loading3d = null;
 function load3d() {
-  // '3d': the side-on diorama; '3dcam': everything 3D with a roaming camera
-  const file = lookNow() === '3dcam' ? './r3dcam.js' : './r3d.js';
-  return r3dModules[file] ? Promise.resolve(r3dModules[file]) : import(file).then((m) => (r3dModules[file] = m)).catch(() => null);
+  loading3d ||= import('./world3d/view.js').then(async (m) => { await m.loadAssets(); return (world3d = m); }).catch((e) => { console.warn('3D not loaded:', e && e.message); loading3d = null; return null; });
+  return loading3d;
+}
+function go3d(g) {
+  if (!want3d()) return;
+  load3d().then((m) => { if (m && game === g && want3d()) g.attach3D(m, perf.level >= 2); });
 }
 
 let game = null; // the active match (or the title-screen demo)
@@ -271,6 +275,7 @@ function startDemo() {
     if (evt === 'over' && g === game) demoRestartT = setTimeout(() => { if (g === game) startDemo(); }, 2200);
   }, size);
   game = g;
+  go3d(g);
 }
 
 // ---------------------------------------------------------------- battle
@@ -291,7 +296,7 @@ function startBattle(opts) {
     if (g === game) onGameEvent(evt, data); // ignore late events from a replaced match
   }, size);
   game = g;
-  if (want3d()) load3d().then((m) => { if (game === g) g.attach3D(m); });
+  go3d(g);
   if (opts.tutorial) {
     coach ||= new Coach($('#coach'), { onTrained: markTrained });
     coach.start(g);

@@ -170,7 +170,7 @@ export class Coach {
     const g = this.game;
     if (g.turn !== 0 || g.state !== 'aim') { this._hand(null); return; }
     const r = g.restPos(this.me);
-    const s = g.cam.toScreen(r.x, r.y);
+    const s = g.toScreen(r.x, r.y);
     this._hand(drag ? 'drag' : 'tap', s.x, s.y);
   }
 

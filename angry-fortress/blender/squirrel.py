@@ -513,6 +513,10 @@ def build(who, budget=5200, size=1024):
         g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
         o.data.materials.clear()
         o.data.materials.append(m)
+        # how shiny each part is, kept where a picture's coordinates would go (the face has no picture)
+        uv = o.data.uv_layers.new(name='UVMap')
+        shine = 0.02 if o.name[:3] in ('bro', 'lid') else 0.98
+        uv.data.foreach_set('uv', np.full(len(uv.data) * 2, shine, np.float32))
     f = join([o for o, _ in parts], who + '_face')
     f.data.shade_smooth()
     rig = make_rig(who + '_rig', bones(S['girth'], S['earL']))

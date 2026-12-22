@@ -277,11 +277,11 @@ export class Crew {
   }
 
   // speech bubbles, a constant size on screen
-  drawBubbles(ctx, zoom) {
+  drawBubbles(ctx, zoom, only = null) {
     for (const pair of this.squad) {
       for (const m of pair) {
         const b = m.bubble;
-        if (!b || (m.p.fell && m.p.dead)) continue;
+        if ((only && m !== only) || !b || (m.p.fell && m.p.dead)) continue;
         const pop = b.t < 0.15 ? b.t / 0.15 : b.t > b.life - 0.25 ? Math.max(0, (b.life - b.t) / 0.25) : 1;
         const s = (0.75 + 0.25 * pop) / zoom;
         const f = m.p.facing || 1;

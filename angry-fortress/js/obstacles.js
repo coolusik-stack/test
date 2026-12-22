@@ -566,7 +566,7 @@ export class Forest {
       Art.drawBlock(ctx, { material: 'mushroom', shape: 'box', x: b.x, y: -(b.ground + 0.8 - sq * 0.8), angle: 0, w: 1.7 * (1 + sq), h: 1.7 * (1 - sq), hp01: 1, seed: b.seed, flash: 0 });
     }
     for (const tree of this.trees) {
-      if (g.r3d || tree.dead || !inView(tree.x, tree.canopyR + 1)) continue; // 3D look draws its own trees
+      if (tree.dead || !inView(tree.x, tree.canopyR + 1)) continue;
       if (Art.drawTree) Art.drawTree(ctx, this._artTree(tree));
       else this._fallbackTree(ctx, tree);
     }

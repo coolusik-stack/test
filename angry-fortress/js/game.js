@@ -1197,8 +1197,8 @@ export class Game {
       if (this.activateAbility()) this.pointers.get(id).used = true;
       return;
     }
-    if (this.canControl() && this.r3d && this.r3d.free) {
-      // 3D camera: the sling isn't where the 2D view would put it, so pull from wherever you touch
+    if (this.canControl() && this.r3d) {
+      // in 3D, pull from wherever you touch: no hunting for the sling with a thumb
       this.aim = { id, sx, sy, px: sx, py: sy, power: 0, angle: 0 };
       this.cam.manual = 0;
       this.emit('aimstart');
@@ -1292,8 +1292,8 @@ export class Game {
     const d = Math.hypot(dx, dy);
     a.power = clamp(d / pullPx, 0, 1);
     // launch direction is opposite of the pull, screen y down → world y up
-    a.angle = Math.atan2(dy, -dx);
     const p = this.players[this.turn];
+    a.angle = this.r3d ? this.r3d.aimAngle(this.restPos(p), dx, dy) : Math.atan2(dy, -dx);
     if (a.power > 0.08) {
       const vx = Math.cos(a.angle);
       if (Math.abs(vx) > 0.2) p.facing = vx > 0 ? 1 : -1;
@@ -1996,31 +1996,26 @@ export class Game {
     const dpr = this.dpr || 1;
     const W = this.cssW, H = this.cssH;
     const cam = this.cam;
+    const [shx, shy] = this.fx.shakeOffset();
+    if (this.r3d) {
+      // 3D: the world is on its own canvas underneath; this one keeps tags, numbers and bubbles
+      this.r3d.render(dpr, W, H, shx, shy);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      if (!this.opts.demo) this.r3d.overlay(ctx, dpr, W, H);
+      this._drawScreenFx(ctx, W, H, dpr);
+      if (!this.silent) this._drawOffscreen(ctx, dpr);
+      return;
+    }
     this.scene.drawBack(ctx, cam, W, H, dpr, this.time);
     // drifting pollen, petals, leaves or snow: behind the playfield, never over it
     this.scene.drawAmbient(ctx, W, H, dpr, this.time);
-    const [shx, shy] = this.fx.shakeOffset();
-    if (this.r3d && this.r3d.free) {
-      // 3D camera (trial): the whole world is the 3D picture; only numbers and screen effects on top
-      this.r3d.render(ctx, dpr, W, H, shx, shy);
-      this.r3d.drawTexts(ctx, dpr, W, H);
-      this._drawScreenFx(ctx, W, H, dpr);
-      return;
-    }
     cam.apply(ctx, dpr, shx, shy);
     const view = cam.view();
     this.scene.drawAbyss(ctx, view, this.time, false);
     this.scene.drawBackTrees(ctx, view, this.time);
-    if (this.r3d) {
-      // 3D look (trial): islands, blocks and trees come from the 3D picture; the home trees stand
-      // on the middle of the island tops, so they go over it
-      this.r3d.render(ctx, dpr, W, H, shx, shy);
-      cam.apply(ctx, dpr, shx, shy);
-      this.forest.drawBehind(ctx, true);
-    } else {
-      this.forest.drawBehind(ctx);
-      this.terrain.draw(ctx, this.theme.ground, this.pattern, view);
-    }
+    this.forest.drawBehind(ctx);
+    this.terrain.draw(ctx, this.theme.ground, this.pattern, view);
     for (const p of this.players) this._drawCracks(ctx, p);
     this.scene.drawFalls(ctx, view, this.time, this.terrain);
     this.forest.drawFront(ctx, view);
@@ -2037,7 +2032,7 @@ export class Game {
     }
 
     // blocks
-    if (!this.r3d) for (const B of this.blocks) {
+    for (const B of this.blocks) {
       const pos = B.body.getPosition();
       if (pos.x < view.x0 - 3 || pos.x > view.x1 + 3) continue;
       if (B.mat === 'trunk' && Art.drawFallenTree) {
@@ -2249,97 +2244,104 @@ export class Game {
     ctx.restore();
   }
 
-  _drawAimGuide(ctx, p) {
+  // The start of the arc (no wind): skill still matters. A lookout shows twice as much. Stops where
+  // it would clip terrain or a nearby block (e.g. your own wall): { pts, hit, max }.
+  guidePoints(p) {
     const a = this.aim;
-    const rest = this.restPos(p);
-    const v = a.power * VMAX;
-    let vx = Math.cos(a.angle) * v, vy = Math.sin(a.angle) * v;
-    let x = rest.x, y = rest.y;
-    const showGuide = this.opts.guide !== false && !a.ai;
-    if (showGuide && a.power > 0.1) {
-      // Only the first part of the arc (no wind): skill still matters. A lookout shows twice as much.
-      const far = hasSpot(this.land, this._feet(p), 'high', 'crown');
-      const steps = far ? 68 : 34;
-      const h = 1 / 60;
-      let n = 0;
-      // stop the guide where it would clip terrain or a nearby block (e.g. your own wall)
-      const solids = this.forest.solidBodies();
-      const near = this.blocks.filter((B) => {
+    if (this.opts.guide === false || !a || a.ai || a.power <= 0.1) return null;
+    const rest = this.restPos(p), v = a.power * VMAX;
+    const vx = Math.cos(a.angle) * v;
+    let vy = Math.sin(a.angle) * v, x = rest.x, y = rest.y;
+    const far = hasSpot(this.land, this._feet(p), 'high', 'crown');
+    const steps = far ? 68 : 34, h = 1 / 60, pts = [];
+    const solids = this.forest.solidBodies();
+    const near = this.blocks.filter((B) => {
+      const bp = B.body.getPosition();
+      return Math.abs(bp.x - rest.x) < 16 && Math.abs(bp.y - rest.y) < 12;
+    });
+    const probe = planck.Vec2(0, 0);
+    const hitsBlock = (px, py) => {
+      for (const B of near) {
         const bp = B.body.getPosition();
-        return Math.abs(bp.x - rest.x) < 16 && Math.abs(bp.y - rest.y) < 12;
-      });
-      const probe = planck.Vec2(0, 0);
-      const hitsBlock = (px, py) => {
-        for (const B of near) {
-          const bp = B.body.getPosition();
-          if (Math.abs(bp.x - px) > 2 || Math.abs(bp.y - py) > 2) continue;
-          for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
-            probe.x = px + ox; probe.y = py + oy;
-            if (B.body.getFixtureList().testPoint(probe)) return true;
-          }
-        }
-        for (const body of solids) {
-          for (let f = body.getFixtureList(); f; f = f.getNext()) {
-            if (f.isSensor()) continue;
-            for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0]]) {
-              probe.x = px + ox; probe.y = py + oy;
-              if (f.testPoint(probe)) return true;
-            }
-          }
-        }
-        return false;
-      };
-      for (let i = 0; i < 60 * (far ? 2.1 : 1.05) && n < steps; i++) {
-        vy -= GRAV * h;
-        x += vx * h;
-        y += vy * h;
-        if (this.terrain.solid(x, y) || (i % 2 === 0 && hitsBlock(x, y))) {
-          ctx.strokeStyle = 'rgba(255,90,70,0.95)';
-          ctx.lineWidth = 0.09;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(x - 0.18, -y - 0.18); ctx.lineTo(x + 0.18, -y + 0.18);
-          ctx.moveTo(x + 0.18, -y - 0.18); ctx.lineTo(x - 0.18, -y + 0.18);
-          ctx.stroke();
-          break;
-        }
-        if (i % 3 === 0) {
-          n++;
-          const k = 1 - n / steps;
-          ctx.fillStyle = `rgba(255,255,255,${0.25 + k * 0.7})`;
-          ctx.beginPath();
-          ctx.arc(x, -y, 0.06 + k * 0.08, 0, TAU);
-          ctx.fill();
+        if (Math.abs(bp.x - px) > 2 || Math.abs(bp.y - py) > 2) continue;
+        for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
+          probe.x = px + ox; probe.y = py + oy;
+          if (B.body.getFixtureList().testPoint(probe)) return true;
         }
       }
+      for (const body of solids) {
+        for (let f = body.getFixtureList(); f; f = f.getNext()) {
+          if (f.isSensor()) continue;
+          for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0]]) {
+            probe.x = px + ox; probe.y = py + oy;
+            if (f.testPoint(probe)) return true;
+          }
+        }
+      }
+      return false;
+    };
+    for (let i = 0; i < 60 * (far ? 2.1 : 1.05) && pts.length < steps; i++) {
+      vy -= GRAV * h;
+      x += vx * h;
+      y += vy * h;
+      if (this.terrain.solid(x, y) || (i % 2 === 0 && hitsBlock(x, y))) return { pts, hit: [x, y], max: steps };
+      if (i % 3 === 0) pts.push([x, y]);
     }
-    // power / angle label
-    if (!a.ai || a.power > 0.05) {
-      const pos = p.body.getPosition();
-      const deg = Math.round((Math.atan2(Math.sin(a.angle), Math.abs(Math.cos(a.angle))) * 180) / Math.PI);
-      const z = this.cam.zoom;
-      ctx.save();
-      ctx.translate(pos.x, -pos.y - 3.25);
-      ctx.scale(1 / z, 1 / z);
-      ctx.font = '600 15px Jua, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const label = `${deg}°  ·  ${Math.round(a.power * 100)}%`;
-      const tw = ctx.measureText(label).width + 18;
-      ctx.fillStyle = 'rgba(25,18,30,0.72)';
-      roundRect(ctx, -tw / 2, -13, tw, 26, 13);
-      ctx.fill();
-      ctx.fillStyle = a.power > 0.97 ? '#ffd54a' : '#fff';
-      ctx.fillText(label, 0, 1);
-      ctx.restore();
+    return { pts, hit: null, max: steps };
+  }
+
+  _drawAimGuide(ctx, p) {
+    const G = this.guidePoints(p);
+    if (G) {
+      G.pts.forEach(([x, y], i) => {
+        const k = 1 - (i + 1) / G.max;
+        ctx.fillStyle = `rgba(255,255,255,${0.25 + k * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(x, -y, 0.06 + k * 0.08, 0, TAU);
+        ctx.fill();
+      });
+      if (G.hit) {
+        const [x, y] = G.hit;
+        ctx.strokeStyle = 'rgba(255,90,70,0.95)';
+        ctx.lineWidth = 0.09;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - 0.18, -y - 0.18); ctx.lineTo(x + 0.18, -y + 0.18);
+        ctx.moveTo(x + 0.18, -y - 0.18); ctx.lineTo(x - 0.18, -y + 0.18);
+        ctx.stroke();
+      }
     }
+    this._drawAimLabel(ctx, p);
+  }
+
+  // power / angle label
+  _drawAimLabel(ctx, p) {
+    const a = this.aim;
+    if (a.ai && a.power <= 0.05) return;
+    const pos = p.body.getPosition();
+    const deg = Math.round((Math.atan2(Math.sin(a.angle), Math.abs(Math.cos(a.angle))) * 180) / Math.PI);
+    const z = this.cam.zoom;
+    ctx.save();
+    ctx.translate(pos.x, -pos.y - 3.25);
+    ctx.scale(1 / z, 1 / z);
+    ctx.font = '600 15px Jua, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = `${deg}°  ·  ${Math.round(a.power * 100)}%`;
+    const tw = ctx.measureText(label).width + 18;
+    ctx.fillStyle = 'rgba(25,18,30,0.72)';
+    roundRect(ctx, -tw / 2, -13, tw, 26, 13);
+    ctx.fill();
+    ctx.fillStyle = a.power > 0.97 ? '#ffd54a' : '#fff';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
   }
 
   _drawOffscreen(ctx, dpr) {
     const W = this.cssW, H = this.cssH;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const mark = (wx, wy, color, label) => {
-      const s = this.cam.toScreen(wx, wy);
+      const s = this.toScreen(wx, wy);
       const m = 26;
       if (s.x > -10 && s.x < W + 10 && s.y > -10 && s.y < H + 10) return;
       const cx = clamp(s.x, m, W - m), cy = clamp(s.y, m + 40, H - m - 60);
@@ -2379,6 +2381,11 @@ export class Game {
     if (drop) mark(drop.x, drop.showY ?? drop.y, '#ffd21f', '🎁');
   }
 
+  // Where a world point is on screen, whichever way the match is being drawn.
+  toScreen(x, y) {
+    return this.r3d ? this.r3d.toScreen(x, y) : this.cam.toScreen(x, y);
+  }
+
   // Short label for a captain: 나 / CPU / 친구 / 1P / 2P
   tagOf(p) {
     if (this.online) return p.remote ? '친구' : '나';
@@ -2415,17 +2422,25 @@ export class Game {
     this._stretch(null);
   }
 
-  // Switch on the 3D look (trial) once its module has loaded; drawing only, the match is unchanged.
-  attach3D(mod) {
-    if (this.r3d || !mod) return;
+  // Switch the drawing to 3D once its models are in (js/world3d); the match itself is unchanged.
+  async attach3D(mod, low = false) {
+    if (this.r3d || !mod) return false;
+    let w = null;
     try {
-      this.r3d = new (mod.Render3DCam || mod.Render3D)(this);
+      w = new mod.World3D(this, low);
+      await w.ready();
     } catch (e) {
-      this.r3d = null; // no WebGL here: stay in 2D
+      try { w?.dispose(); } catch (e2) { /* half built */ }
+      console.warn('3D view unavailable:', e && e.message);
+      return false; // no WebGL here: stay in 2D
     }
+    if (this.gone) { w.dispose(); return false; }
+    this.r3d = w;
+    return true;
   }
 
   destroy() {
+    this.gone = true;
     if (this.r3d) { this.r3d.dispose(); this.r3d = null; }
     if (!this.silent) Sound.stretch(null);
   }
