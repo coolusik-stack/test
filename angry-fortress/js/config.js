@@ -75,7 +75,7 @@ export const EVENT_INFO = {
   gust: { name: '돌풍', desc: '바람이 두 배로 세져요' },
   rain: { name: '소나기', desc: '땅이 미끄러워 맞으면 멀리 밀려나요' },
   acornrain: { name: '도토리 비', desc: '쏠 때마다 하늘에서 도토리가 쏟아져요' },
-  boar: { name: '멧돼지 돌진', desc: '멧돼지가 전장을 가로질러 달려요' },
+  boar: { name: '멧돼지 돌진', desc: '멧돼지가 한가운데를 달려요. 옆으로 비켜서면 피해요' },
 };
 export const RAINNUT = { r: 0.26, density: 4, mul: {}, hit: 1.5 };
 export const BOAR = { speed: 15, dmg: 10, blockDmg: 30 };

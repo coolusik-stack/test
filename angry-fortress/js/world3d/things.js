@@ -165,7 +165,11 @@ export class Nuts {
         this.map.set(P, m);
       }
       const q = P.body.getPosition(), v = P.body.getLinearVelocity(), u = m.userData, f = v.x < -0.1 ? -1 : 1;
-      m.position.set(q.x, q.y, 0);
+      // over to whichever captain it is about to touch, else along its own line
+      let z = P.z || 0;
+      if (P.kind === 'fallnut') for (const w of g.players) if (!w.dead) { const a = w.body.getPosition(), k = clamp(2.2 - Math.hypot(a.x - q.x, a.y - q.y) * 0.6, 0, 1); z += (w.z - z) * k; }
+      u.z = u.z == null ? z : damp(u.z, z, 14, dt);
+      m.position.set(q.x, q.y, u.z);
       u.last = [q.x, q.y, v.x, v.y];
       const sp = Math.hypot(v.x, v.y);
       let st = P.firstHit ? 0 : clamp((sp - 8) / 60, 0, 0.3);
@@ -539,7 +543,7 @@ export class Props {
         const face = new THREE.Mesh(geo, mat);
         face.position.set(0, 1.2, 0.085);
         grp.add(face);
-        grp.position.set(sx, gy, -1.15); // behind the play line, turned to the camera
+        grp.position.set(sx, gy, -2.25); // behind where carts drive, turned to the camera
         grp.rotation.set(-0.06, 0.12, 0.03);
         grp.scale.setScalar(0.95);
         this.scene.add(grp);

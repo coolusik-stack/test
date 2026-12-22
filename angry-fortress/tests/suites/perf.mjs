@@ -51,7 +51,8 @@ export default {
     t.check(stepped, `a slow phone never dropped to fewer pixels (level ${after.level}, dpr ${after.dpr})`);
     await page.waitForTimeout(6000); // let it settle
     const settled = await page.evaluate(() => window.__af.perf);
-    const eased = await measure(page, 4);
+    await start(); // the same moments of the same match as before, so only the sharpness differs
+    const eased = await measure(page, 3);
     t.check(eased.fps > slow.fps * 1.15, `dropping resolution did not help: ${slow.fps.toFixed(1)} → ${eased.fps.toFixed(1)} fps`);
     t.note(`4× slower: ${slow.fps.toFixed(1)} fps at dpr ${before.dpr} → ${eased.fps.toFixed(1)} fps at dpr ${settled.dpr}`);
     const end = await page.evaluate(() => ({ level: window.__af.perf.level, saved: localStorage.getItem('af.q') }));

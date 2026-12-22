@@ -6,6 +6,7 @@
 import * as Art from './art.js';
 import { WORLD } from './terrain.js';
 import { clamp, lerp, rng } from './util.js';
+import { cartPasses } from './side.js';
 import {
   EVENT_FIRST, EVENT_EVERY, EVENT_LEN, EVENT_INFO, RAINNUT, BOAR, MAT,
   DROP_FIRST, DROP_EVERY, DROP_STEP, DROP_HEAL, HP_MAX,
@@ -157,6 +158,12 @@ export class ForestEvents {
       const pos = p.body.getPosition();
       if (Math.abs(pos.x - b.x) < 1.3 && Math.abs(pos.y - (b.y + 0.7)) < 1.7) {
         b.hitIds.add(p);
+        if (cartPasses(p.z, 'block')) { // stepped aside: it thunders past
+          g.fx.text(pos.x, pos.y + 2.4, '휙! 피했다!', '#9ff27a', 0.9, { life: 1.3 });
+          g._sfx('whoosh', { vol: 0.7 });
+          g.crew?.react(p, 'dodge');
+          continue;
+        }
         b.hit = 1;
         const m = p.body.getMass();
         p.body.applyLinearImpulse(V(b.dir * 2.2 * m, 6.5 * m), p.body.getPosition(), true);

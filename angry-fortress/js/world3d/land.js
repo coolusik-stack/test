@@ -29,7 +29,7 @@ export class Land {
     const s = (t.seed % 1000) * 0.37;
     for (let i = 0; i <= t.nx; i++) {
       const x = i * t.cell;
-      this.front[i] = 2.7 + 0.5 * Math.sin(x * 0.31 + s) + 0.35 * Math.sin(x * 0.83 + s * 2);
+      this.front[i] = 3.3 + 0.35 * Math.sin(x * 0.31 + s) + 0.25 * Math.sin(x * 0.83 + s * 2); // (carts use up to z 1.6)
       this.back[i] = 5.2 + 0.9 * Math.sin(x * 0.27 + s * 3) + 0.5 * Math.sin(x * 0.71 + s);
     }
     this.grain = new Float32Array(t.f.length * NZ).fill(9); // the rock's roughness at each grid point, worked out once

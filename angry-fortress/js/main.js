@@ -655,6 +655,9 @@ function onGameEvent(evt, data) {
     case 'cliff':
       hint('낭떠러지! 더 가면 떨어져요', 1.6);
       break;
+    case 'aside':
+      hint('옆으로 비켜섰어요! 내 앞이 트인 대신 요새가 막아 주지 않아요', 3.2);
+      break;
     case 'spot':
       hint(data.text, 3.2);
       break;
@@ -727,6 +730,7 @@ function put(el, key, val) {
   memo[key] = val;
   if (key === 'text') el.textContent = val;
   else if (key.startsWith('class:')) el.classList.toggle(key.slice(6), val);
+  else if (key.startsWith('--')) el.style.setProperty(key, val);
   else el.style[key] = val;
 }
 
@@ -832,7 +836,7 @@ function syncHud(force) {
   }
   const cur = game.players[game.turn];
   put($('#controls'), 'class:off', !game.canControl());
-  put($('#stfill'), 'width', `${Math.round((cur.stamina / STAMINA) * 100)}%`);
+  put($('#movepad'), '--fuel', `${Math.round((cur.stamina / STAMINA) * 100)}%`);
   const tm = $('#timer');
   if (game.opts.timer && game.state === 'aim' && !cur.isAI && !cur.remote) {
     tm.hidden = false;
@@ -1558,25 +1562,40 @@ function bind() {
   });
   click('#rotate-ok', () => { rotateDismissed = true; updateRotateHint(); });
 
-  // move buttons (hold)
-  for (const [sel, dir] of [['#mv-left', -1], ['#mv-right', 1]]) {
-    const b = $(sel);
-    const down = (e) => {
-      e.preventDefault();
-      Sound.unlock();
-      if (!game || !game.canControl()) return;
-      b.classList.add('held');
-      try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      game.setMove(dir);
+  // the stick: slide a thumb any way to drive along the field, across it, or both
+  {
+    const pad = $('#movepad'), knob = $('#mv-knob');
+    let id = null;
+    const lit = (x, y) => { for (const [k, on] of [['left', x < 0], ['right', x > 0], ['up', y < 0], ['down', y > 0]]) $('#mv-' + k).classList.toggle('held', on); };
+    const move = (e) => {
+      const b = pad.getBoundingClientRect(), R = b.width / 2;
+      const dx = (e.clientX - b.left - R) / R, dy = (e.clientY - b.top - R) / R, d = Math.hypot(dx, dy);
+      const k = d > 0.55 ? 0.55 / d : 1;
+      knob.style.transform = `translate(${dx * k * R}px, ${dy * k * R}px)`;
+      // eight ways, with wide straights: a thumb that means "forward" is never quite level
+      const x = d < 0.16 ? 0 : Math.abs(dx) / d > 0.5 ? Math.sign(dx) : 0, y = d < 0.16 ? 0 : Math.abs(dy) / d > 0.6 ? Math.sign(dy) : 0;
+      lit(x, y);
+      if (game) game.setMove(x, y);
     };
-    const up = () => {
-      b.classList.remove('held');
+    const end = (e) => {
+      if (id == null || (e && e.pointerId !== id)) return;
+      id = null;
+      pad.classList.remove('on');
+      knob.style.transform = '';
+      lit(0, 0);
       if (game) game.setMove(0);
     };
-    b.addEventListener('pointerdown', down);
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
-    b.addEventListener('lostpointercapture', up);
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      Sound.unlock();
+      if (id != null || !game || !game.canControl()) return;
+      id = e.pointerId;
+      pad.classList.add('on');
+      try { pad.setPointerCapture(id); } catch (err) { /* ignore */ }
+      move(e);
+    });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, end);
   }
 
   // canvas input
@@ -1606,9 +1625,11 @@ function bind() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // keyboard (desktop)
-  const keysDown = new Set();
+  const keysDown = new Set(), key = { x: 0, y: 0 };
+  const DRIVE = { ArrowLeft: ['x', -1], a: ['x', -1], ArrowRight: ['x', 1], d: ['x', 1], ArrowUp: ['y', -1], w: ['y', -1], ArrowDown: ['y', 1], s: ['y', 1] };
   releaseKeys = () => {
     keysDown.clear();
+    key.x = key.y = 0;
     if (game) game.setMove(0);
   };
   window.addEventListener('blur', () => releaseKeys());
@@ -1619,8 +1640,7 @@ function bind() {
     }
     if (e.repeat) return;
     keysDown.add(e.key);
-    if (e.key === 'ArrowLeft' || e.key === 'a') game.setMove(-1);
-    else if (e.key === 'ArrowRight' || e.key === 'd') game.setMove(1);
+    if (DRIVE[e.key]) { key[DRIVE[e.key][0]] = DRIVE[e.key][1]; game.setMove(key.x, key.y); }
     else if (e.key === ' ' || e.key === 'Enter') game.activateAbility();
     else if (e.key === 'Escape' || e.key === 'p') pause(true);
     else if (/^[1-5]$/.test(e.key)) {
@@ -1633,7 +1653,7 @@ function bind() {
     if (!game) return;
     // releasing a direction key always stops: a key whose keyup got lost (focus change)
     // must never keep the cart driving on its own
-    if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key)) game.setMove(0);
+    if (DRIVE[e.key]) { key[DRIVE[e.key][0]] = 0; game.setMove(key.x, key.y); }
   });
 
   document.addEventListener('visibilitychange', () => {

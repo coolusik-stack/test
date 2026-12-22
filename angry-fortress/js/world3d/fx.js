@@ -149,7 +149,7 @@ export class Fx {
     for (const pass of [0, 1]) for (const p of parts) {
       if ((p.type === 'smoke' || p.type === 'puff') !== !pass) continue; // fire and sparks over smoke
       id = p._i ??= (this.count = (this.count || 0) + 1);
-      const age = p.max - p.life, k = p.life / p.max, z = (hash(id, 1) - 0.42) * (0.5 + age * 2.6);
+      const age = p.max - p.life, k = p.life / p.max, z = (p.z || 0) + (hash(id, 1) - 0.42) * (0.5 + age * 2.6);
       const a2 = Math.min(1, k * 2.4);
       switch (p.type) {
         case 'ring': { const r = ((p.size || 0.3) + (1 - k) * (p.grow || 1) * 0.35) * 2.2; this.put(p.x, p.y, 0.4, r, r, 0, CELLS.ring, 0.6, this.rgb('#fff4d8'), k * 0.9); break; }
@@ -195,10 +195,10 @@ export class Fx {
     const RB = ['#ff5d5d', '#ffa23a', '#ffd83a', '#6ee06a', '#4fb8ff', '#a77bff'];
     const draw = (list, alpha) => list.forEach((d, i) => {
       const s = d.s;
-      if (kind === 'leaf') this.put(d.x, d.y, 0, s * 2.6, s * 1.6, i * 1.1, CELLS.leaf, 0, this.rgb(i % 2 ? '#8fd45e' : '#5fb03a'), alpha);
-      else if (kind === 'star') this.put(d.x, d.y, 0, s * 2.9, s * 2.9, i * 0.5, CELLS.star, 0.2, this.rgb(i % 2 ? '#fff6b0' : '#ffd23f'), alpha);
-      else if (kind === 'heart') this.put(d.x, d.y, 0, s * 2.7, s * 2.7, 0, CELLS.heart, 0, this.rgb(i % 2 ? '#ff9cc4' : '#ff5d8f'), alpha);
-      else this.put(d.x, d.y, 0, s * 2.1, s * 2.1, 0, CELLS.disc, 0, this.rgb(kind === 'rainbow' ? RB[i % 6] : '#ffffff'), alpha);
+      if (kind === 'leaf') this.put(d.x, d.y, d.z || 0, s * 2.6, s * 1.6, i * 1.1, CELLS.leaf, 0, this.rgb(i % 2 ? '#8fd45e' : '#5fb03a'), alpha);
+      else if (kind === 'star') this.put(d.x, d.y, d.z || 0, s * 2.9, s * 2.9, i * 0.5, CELLS.star, 0.2, this.rgb(i % 2 ? '#fff6b0' : '#ffd23f'), alpha);
+      else if (kind === 'heart') this.put(d.x, d.y, d.z || 0, s * 2.7, s * 2.7, 0, CELLS.heart, 0, this.rgb(i % 2 ? '#ff9cc4' : '#ff5d8f'), alpha);
+      else this.put(d.x, d.y, d.z || 0, s * 2.1, s * 2.1, 0, CELLS.disc, 0, this.rgb(kind === 'rainbow' ? RB[i % 6] : '#ffffff'), alpha);
     });
     if (['aim', 'ai-aim', 'remote'].includes(g.state) && cur.lastTrail?.length) draw(cur.lastTrail, 0.42);
     if (['flight', 'settle'].includes(g.state) && g.currentTrail) draw(g.currentTrail, 0.85);
@@ -208,8 +208,8 @@ export class Fx {
       const G = g.guidePoints ? g.guidePoints(cur) : null;
       if (G) {
         const big = Math.max(1, this.dist / 24); // dots stay visible from afar
-        G.pts.forEach(([x, y], i) => { const k = 1 - i / G.max, s = (0.17 + 0.15 * k) * big; this.put(x, y, 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#ffffff'), 0.35 + 0.6 * k); });
-        if (G.hit) { const s = 0.75 + 0.1 * Math.sin(g.time * 8); this.put(G.hit[0], G.hit[1], 0.3, s, s, 0, CELLS.ring, 0, this.rgb('#ff5a46'), 0.95); }
+        G.pts.forEach(([x, y, z], i) => { const k = 1 - i / G.max, s = (0.17 + 0.15 * k) * big; this.put(x, y, z + 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#ffffff'), 0.35 + 0.6 * k); });
+        if (G.hit) { const s = 0.75 + 0.1 * Math.sin(g.time * 8); this.put(G.hit[0], G.hit[1], G.hit[2] + 0.3, s, s, 0, CELLS.ring, 0, this.rgb('#ff5a46'), 0.95); }
       }
     }
   }

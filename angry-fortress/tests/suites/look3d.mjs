@@ -58,17 +58,19 @@ async function framing(t) {
       g.paused = false;
       for (let i = 0; i < 900 && g.state !== 'aim'; i++) g.update(1 / 60);
       g.paused = true;
-      for (const [W, H, top, bottom] of [[844, 390, 60, 84], [1024, 768, 60, 84], [390, 844, 120, 180]]) {
+      for (const [W, H, top, bottom] of [[844, 390, 60, 84], [1024, 768, 60, 84], [390, 844, 120, 180]]) for (const z of [0, 1.6, -1.4]) {
+        g.players[0].z = z; // in the middle, or stepped aside
         D.s = D.hold = null;
         for (let i = 0; i < 4; i++) D.update(5, W, H, 0, 0);
         g.players.forEach((p, k) => {
-          const q = p.body.getPosition(), a = D.project(q.x, q.y - 0.7, 0, W, H), b = D.project(q.x, q.y + 1.8, 0, W, H);
-          if (a.x < 14 || a.x > W - 14 || b.y < top || a.y > H - bottom) out.push(`${W}x${H} ${k ? 'other side' : 'shooter'} at ${Math.round(a.x)},${Math.round(b.y)}-${Math.round(a.y)}`);
+          const q = p.body.getPosition(), a = D.project(q.x, q.y - 0.7, p.z, W, H), b = D.project(q.x, q.y + 1.8, p.z, W, H);
+          const side = k ? 14 : 28; // the near one is drawn bigger
+          if (a.x < side || a.x > W - side || b.y < top || a.y > H - bottom) out.push(`${W}x${H} z${z} ${k ? 'other side' : 'shooter'} at ${Math.round(a.x)},${Math.round(b.y)}-${Math.round(a.y)}`);
           if (!k && a.y - b.y < H * (W > H ? 0.1 : 0.05)) out.push(`${W}x${H} shooter only ${Math.round(a.y - b.y)}px tall`);
         });
         // pulling down and back on screen throws up and forward on screen
-        const p = g.players[g.turn], rest = g.restPos(p), ang = D.aimAngle(rest, -70, 40, W, H);
-        const o = D.project(rest.x, rest.y, 0, W, H), e = D.project(rest.x + Math.cos(ang), rest.y + Math.sin(ang), 0, W, H);
+        const p = g.players[g.turn], rest = { ...g.restPos(p), z }, ang = D.aimAngle(rest, -70, 40, W, H);
+        const o = D.project(rest.x, rest.y, z, W, H), e = D.project(rest.x + Math.cos(ang), rest.y + Math.sin(ang), z, W, H);
         const off = Math.abs(Math.atan2(e.y - o.y, e.x - o.x) - Math.atan2(-40, 70));
         if (off > 0.06) out.push(`${W}x${H} aim leans ${(off * 57).toFixed(0)}° from the pull`);
       }
@@ -79,7 +81,7 @@ async function framing(t) {
   }
   t.check(!bad.length, `aiming view: ${bad.slice(0, 8).join('; ')}`);
   t.check(page.errors.length === 0, page.errors.join(' | '));
-  t.note(`aiming view checked on ${n} maps × 3 screens`);
+  t.note(`aiming view checked on ${n} maps × 3 screens × 3 places across the island`);
 }
 
 async function plain(t) {

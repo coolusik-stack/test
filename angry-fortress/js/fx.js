@@ -36,7 +36,7 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const a = (opts.dir ?? Math.PI / 2) + (Math.random() - 0.5) * TAU * 0.5 * spread * 2;
       const v = speed * (0.35 + Math.random() * 0.8);
-      const base = { x: x + (Math.random() - 0.5) * (opts.jitter || 0.2), y: y + (Math.random() - 0.5) * (opts.jitter || 0.2), vx: Math.cos(a) * v, vy: Math.sin(a) * v };
+      const base = { x: x + (Math.random() - 0.5) * (opts.jitter || 0.2), y: y + (Math.random() - 0.5) * (opts.jitter || 0.2), vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: opts.z };
       if (kind === 'feather') this.add({ ...base, type: 'feather', life: 1.4 + Math.random(), size: 0.16 + Math.random() * 0.12, color: opts.color || '#e5392f', g: 0.18, drag: 2.4, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 8 });
       else if (kind === 'wood') this.add({ ...base, type: 'chip', life: 1 + Math.random() * 0.6, size: 0.1 + Math.random() * 0.16, color: Math.random() < 0.5 ? '#d9934a' : '#a8642a', rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 16 });
       else if (kind === 'stone') this.add({ ...base, type: 'rock', life: 1 + Math.random() * 0.6, size: 0.1 + Math.random() * 0.16, color: Math.random() < 0.5 ? '#9aa3ad' : '#6d7680', rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 12 });

@@ -4,6 +4,7 @@
 // digging someone out is a win. Before it shoots it may drive somewhere better (planMove).
 import { GRAV, VMAX, WIND_ACC, AMMO, POUND_SPEED, CART_R, HEAD, THIN_GROUND, CRUMBLE, CLIFF_STOP, STAMINA_PER_M, CLIMB_COST, SUPPLY } from './config.js';
 import { WORLD } from './terrain.js';
+import { nutPasses, cartPasses, shotLine, Z_FRONT, Z_BACK, SIDE_COST } from './side.js';
 import { hasSpot, spotsAt, padAt, PAD_COST, POCKET } from './spots.js';
 
 const H = 1 / 60;
@@ -55,7 +56,8 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   const enemy = game.players[1 - me.id];
   const ep = enemy.body.getPosition();
   const real = me.body.getPosition();
-  const mp = at || { x: real.x, y: real.y };
+  const mp = at || { x: real.x, y: real.y, z: me.z };
+  const depth = shotLine(mp, { x: ep.x, z: enemy.z }); // from the side a nut flies past what stands on the middle line
   const dir = Math.sign(ep.x - mp.x) || -1;
   const saved = me.facing;
   me.facing = dir;
@@ -120,7 +122,9 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
       if (selfCheck && t > 0.45 && (Math.hypot(x - mp.x, y - mp.y) < CART_R + rad || Math.hypot(x - mp.x, y - mp.y - HEAD.y) < HEAD.r + rad)) return { x, y, t, vx, vy, kind: 'self' };
       const list = buckets.get(Math.floor(x / 2));
       if (list) {
+        const z = depth(x);
         for (const ob of list) {
+          if (nutPasses(z, ob.kind || 'block')) continue;
           if (Math.abs(x - ob.x) < ob.rad + rad && Math.abs(y - ob.y) < ob.rad + rad && Math.hypot(x - ob.x, y - ob.y) < ob.rad + rad) {
             return { x, y, t, vx, vy, kind: 'block' };
           }
@@ -311,7 +315,7 @@ export function* planMove(game, me, difficulty) {
   const x0 = pos.x, foot0 = pos.y - CART_R;
 
   // 1. where the cart can get to this turn, walking the ground the way the cart drives it
-  const cands = [{ x: x0, foot: foot0, dist: 0, dir: 0, pad: false }];
+  const cands = [{ x: x0, foot: foot0, dist: 0, dir: 0, pad: false, z: me.z }];
   for (const dir of [-1, 1]) {
     let x = x0, foot = foot0, stam = me.stamina, dist = 0, pad = false, since = 0;
     for (let guard = 0; guard < 500 && stam > STAMINA_PER_M * 0.5; guard++) {
@@ -341,6 +345,11 @@ export function* planMove(game, me, difficulty) {
       if (since >= 0.5) { cands.push({ x, foot, dist, dir, pad }); since = 0; }
     }
   }
+  // or just to the side of where it stands: a clear line past its own fort, but no fort in front
+  for (const z of [Z_FRONT, 0, Z_BACK]) if (Math.abs(z - me.z) > 0.5 && me.stamina > Math.abs(z - me.z) * SIDE_COST * STAMINA_PER_M) cands.push({ x: x0, foot: foot0, dist: Math.abs(z - me.z) * SIDE_COST, dir: 0, pad: false, z });
+  const boarNext = game.events.kindFor(game.turnNo + 1) === 'boar' && game.events.starts(game.turnNo + 1);
+  // a wall of blocks toward the other side, close enough to stop a flat shot
+  const walled = (c) => { const s = Math.sign(game.players[1 - me.id].body.getPosition().x - c.x); return game.blocks.some((B) => { const q = B.body.getPosition(), d = (q.x - c.x) * s; return d > 0.9 && d < 4.5 && q.y > c.foot + 0.5 && q.y < c.foot + 2.6; }); };
   yield;
 
   // 2. a quick look at every place: will the ground hold, is it near an edge, what spot is it
@@ -410,6 +419,9 @@ export function* planMove(game, me, difficulty) {
       }
       v += next;
     }
+    const aside = cartPasses(c.pad ? 0 : c.z ?? me.z, 'block');
+    if (!aside && walled(c)) v += 3 + 3 * hurt; // the fort takes some of what comes
+    if (aside && boarNext) v += 9 * prof.notice; // the boar will miss
     v -= c.dist * 0.35 + (c.pad ? 1.5 : 0);
     return v;
   };
@@ -421,10 +433,10 @@ export function* planMove(game, me, difficulty) {
   const short = [stay];
   for (const c of pool) {
     if (short.length >= prof.look) break;
-    if (short.every((s) => Math.abs(s.x - c.x) > 1.2)) short.push(c);
+    if (short.every((s) => Math.abs(s.x - c.x) > 1.2 || (s.z ?? me.z) !== (c.z ?? me.z))) short.push(c);
   }
   for (const c of short) {
-    const { best } = searchShots(game, me, { at: { x: c.x, y: c.foot + CART_R }, coarse: true });
+    const { best } = searchShots(game, me, { at: { x: c.x, y: c.foot + CART_R, z: c.pad ? 0 : c.z ?? me.z }, coarse: true });
     c.atk = Math.max(-10, Math.min(60, best ? best.dmg : -10));
     c.score = c.q + c.atk * (goal ? 0.35 : 0.6); // on the way somewhere, today's angle matters less
     yield;
@@ -433,7 +445,7 @@ export function* planMove(game, me, difficulty) {
   let pick = stay;
   for (const c of short) if (c.score > pick.score) pick = c;
   if (pick === stay || pick.score < stay.score + 3) return null;
-  return { x: pick.x, dir: pick.dir, pad: pick.pad };
+  return { x: pick.x, dir: pick.dir, pad: pick.pad, z: pick.z };
 }
 
 // How far along the ground to the nearest drop the cart would not survive (or a wall).

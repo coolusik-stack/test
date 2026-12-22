@@ -70,10 +70,10 @@ export class Director {
   }
 
   // how tall a captain at x stands on screen in a shot, as a share of the screen
-  size(shot, x, y) {
+  size(shot, x, y, z = 0) {
     const o = V(-Math.sin(shot.yaw) * Math.cos(shot.pitch), Math.sin(shot.pitch), Math.cos(shot.yaw) * Math.cos(shot.pitch));
     const eye = V(shot.px, shot.py, 0).addScaledVector(o, shot.dist);
-    const d = eye.sub(V(x, y, 0)).dot(o);
+    const d = eye.sub(V(x, y, z)).dot(o);
     return 2.4 / (2 * Math.tan((shot.fov * RAD) / 2) * d);
   }
 
@@ -137,8 +137,8 @@ export class Director {
       const n = at(live), v = live.body.getLinearVelocity(), dir = Math.abs(v.x) > 1 ? Math.sign(v.x) : this.dir || 1;
       this.dir = dir;
       const top = this.g.terrain.surfaceY(clamp(n.x, 0.5, WORLD.W - 0.5));
-      const y = top > 0 ? Math.max(n.y, top - 0.3) : n.y; // never follow a walnut under the ground
-      const pts = [[n.x - 2.4, y - 1.8], [n.x + 2.4, y - 1.8], [n.x, y + 2.2], [n.x + clamp(v.x * 0.3, -7, 7), y + clamp(v.y * 0.2, -4, 3)]];
+      const y = top > 0 ? Math.max(n.y, top - 0.3) : n.y, nz = live.z || 0; // never follow a walnut under the ground
+      const pts = [[n.x - 2.4, y - 1.8, nz], [n.x + 2.4, y - 1.8, nz], [n.x, y + 2.2, nz], [n.x + clamp(v.x * 0.3, -7, 7), y + clamp(v.y * 0.2, -4, 3)]];
       if (top > 0 && y - top < 13) pts.push([n.x, top - 1]); // the ground below, for a sense of height
       const L = live.firstHit ? null : this.landing(live);
       let yaw = 0.6 * dir, k = 0;
@@ -166,7 +166,8 @@ export class Director {
     const you = me === p ? q : p;
     const a = at(me), b = you && !(you.dead && you.fell) ? at(you) : { x: a.x + 18 * (me.facing || 1), y: a.y };
     const f = Math.sign(b.x - a.x) || me.facing || 1;
-    const pts = [[a.x - 1.5, a.y - 1.2], [a.x + 1.5, a.y - 1.2], [a.x - f * 1.2, a.y + 2.9], [a.x + f * 0.8, a.y + 3.4], [b.x + f * 1.2, b.y - 1.2], [b.x + f * 1.2, b.y + 3.1], [b.x - f, b.y + 3.1]];
+    const za = me.z || 0, zb = (you && you.z) || 0; // wherever they stand across the island
+    const pts = [[a.x - 1.5, a.y - 1.2, za], [a.x + 1.5, a.y - 1.2, za], [a.x - f * 1.2, a.y + 2.9, za], [a.x + f * 0.8, a.y + 3.4, za], [b.x + f * 1.2, b.y - 1.2, zb], [b.x + f * 1.2, b.y + 3.1, zb], [b.x - f, b.y + 3.1, zb]];
     const rise = clamp((b.y - a.y) / Math.max(12, Math.abs(b.x - a.x)), -0.4, 0.4);
     const pitch = clamp(0.2 - rise * 0.35 + 0.07 * portrait, 0.1, 0.34);
     // turn round behind the shoulder only as far as the shooter needs to look big enough
@@ -174,7 +175,7 @@ export class Director {
     let best = null;
     for (let yaw = first; yaw <= last + 0.001; yaw += 0.085) {
       best = this.fit(pts, yaw * f, pitch, fov, vw, vh, { lift: 0.18 });
-      if (this.size(best, a.x, a.y) >= want) break;
+      if (this.size(best, a.x, a.y, za) >= want) break;
     }
     const out = { ...best, t: g.state === 'intro' ? 0.95 : p.moving ? 0.4 : 0.72 };
     if (g.state === 'aim') this.hold = { shot: out, turn: g.turnNo };
@@ -230,7 +231,7 @@ export class Director {
   // The launch direction for a pull of (dx, dy) pixels: straight back along what you see, so the nut
   // flies away from your finger on screen, however the camera is turned.
   aimAngle(rest, dx, dy, vw, vh) {
-    const o = this.project(rest.x, rest.y, 0, vw, vh), a = this.project(rest.x + 0.5, rest.y, 0, vw, vh), b = this.project(rest.x, rest.y + 0.5, 0, vw, vh);
+    const z = rest.z || 0, o = this.project(rest.x, rest.y, z, vw, vh), a = this.project(rest.x + 0.5, rest.y, z, vw, vh), b = this.project(rest.x, rest.y + 0.5, z, vw, vh);
     const xx = (a.x - o.x) * 2, xy = (a.y - o.y) * 2, yx = (b.x - o.x) * 2, yy = (b.y - o.y) * 2, det = xx * yy - yx * xy;
     if (Math.abs(det) < 1) return Math.atan2(dy, -dx);
     return Math.atan2(-(xx * dy - xy * dx) / det, -(dx * yy - dy * yx) / det);

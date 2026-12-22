@@ -14,7 +14,7 @@
 //   onStatus(s)     'waiting' | 'paired' | 'lost' | 'taken' | 'full' | 'nohost' | 'error'
 import { loadSite } from './site.js';
 
-export const PROTO = 1;
+export const PROTO = 2;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 export function makeCode() {

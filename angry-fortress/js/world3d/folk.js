@@ -226,7 +226,12 @@ class Captain {
     this.vy = v.y;
     this.squash = damp(this.squash, 0, 6, dt);
     const sq = Math.sin(this.squash * Math.PI) * 0.16 * (this.squash > 0.02 ? 1 : 0);
-    this.root.position.set(q.x, q.y - CART_R * sq, 0);
+    // turned the way it rolls when it goes sideways
+    const vz = dt > 0 ? (p.z - (this.z ?? p.z)) / dt : 0;
+    this.z = p.z;
+    this.turn = damp(this.turn || 0, p.moving && Math.abs(vz) > 0.1 ? -f * Math.atan2(vz, Math.max(0.9, Math.abs(v.x))) : 0, 9, dt);
+    this.root.rotation.y = this.turn;
+    this.root.position.set(q.x, q.y - CART_R * sq, p.z);
     this.root.scale.set(k * (1 + sq * 0.5), 1 - sq, 1 + sq * 0.5);
     // lie along the slope it stands on
     const t = g.terrain, yl = t.surfaceY(q.x - 0.45, q.y + 0.6), yr = t.surfaceY(q.x + 0.45, q.y + 0.6);
@@ -262,9 +267,9 @@ class Captain {
   _sling(aiming, f, q, dt) {
     const g = this.folk.g, p = this.p, s = this.s;
     this.root.updateMatrixWorld(true);
-    const rest = { x: q.x + f * 0.78, y: q.y + 1.02 };
+    const rest = { x: q.x + f * 0.78 * Math.cos(this.turn), y: q.y + 1.02, z: p.z - f * 0.78 * Math.sin(this.turn) };
     const tw = this.twang * Math.sin(g.time * 55) * 0.28;
-    let x = rest.x + f * tw, y = rest.y, z = 0;
+    let x = rest.x + f * tw, y = rest.y, z = 0; // (z: off the captain's own line)
     if (aiming) {
       const d = this.pull * MAX_PULL * 0.62;
       x = rest.x - Math.cos(g.aim.angle) * d;
@@ -274,7 +279,7 @@ class Captain {
     this.px = this.px == null || !aiming ? x : damp(this.px, x, 30, dt);
     this.py = this.py == null || !aiming ? y : damp(this.py, y, 30, dt);
     this.pz = damp(this.pz || 0, z, 20, dt);
-    const P = this.folk.tmp.set(this.px, this.py, this.pz);
+    const P = this.folk.tmp.set(this.px, this.py, rest.z + this.pz);
     const back = V(this.px - rest.x, this.py - rest.y, this.pz);
     if (back.length() < 0.05) back.set(-f, 0, 0);
     back.normalize();
@@ -358,8 +363,8 @@ class Mate {
       cap.s.hat.getWorldQuaternion(Q);
       this.root.rotation.z = cap.tilt.rotation.z * 0.7;
     } else {
-      const z = riding ? 0.1 : m.pose === 'push' || m.cling ? 0 : 0.55;
-      this.z = damp(this.z ?? z, z, 6, dt);
+      const z = p.z + (riding ? 0.1 : m.pose === 'push' || m.cling ? 0 : p.z > 0.8 ? -0.55 : 0.55); // beside its cart, never in the way
+      this.z = damp(this.z ?? z, z, 9, dt);
       this.root.position.set(m.x + m.ox, -(m.y + m.oy) + (m.cling ? -0.35 : 0), this.z);
       this.root.rotation.z = m.pose === 'tumble' ? -m.t * 11 * f : 0;
       if (m.pose === 'tumble') this.root.position.y += 0.3;

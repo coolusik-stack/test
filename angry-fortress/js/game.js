@@ -14,6 +14,7 @@ import { Crew } from './crew.js';
 import { PAD_COST, POCKET, infoOf, spotsAt, hasSpot, padAt, padLaunch, drawSpots } from './spots.js';
 import { clamp, rng, lerp, dist } from './util.js';
 import { cleanLook } from './looks.js';
+import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './side.js';
 import {
   GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
   MAT, AMMO, KERNEL, POUND_SPEED, HIVE_BLAST, SUPPLY, WIND_LEVELS, TEAM, HIT_K, HIT_CAP, FLOOD_TURN, FLOOD_STEP,
@@ -25,6 +26,7 @@ const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hi
 const HIT_SFX = { wood: 'hit_wood', stone: 'hit_stone', leaf: 'rustle', hive: 'hit_wood', mushroom: 'boing', crate: 'hit_wood', log: 'hit_wood', trunk: 'hit_wood' };
 const BREAK_FX = { wood: 'wood', stone: 'stone', leaf: 'leaf', hive: 'honey', mushroom: 'dust', crate: 'wood', log: 'wood', trunk: 'wood' };
 const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop']);
+const PASSABLE = new Set(['block', 'stump', 'bumper', 'tree']); // on the middle line: missed from the side (side.js)
 const FUR = ['#d9642c', '#8a8580']; // captain fur colours for tufts that fly off on hits
 const V = (x, y) => planck.Vec2(x, y);
 const DT = 1 / 60;
@@ -134,6 +136,9 @@ export class Game {
         sel: 'acorn',
         stamina: STAMINA,
         moveDir: 0,
+        sideDir: 0, // -1 away from the viewer, +1 toward
+        z: 0, // how far aside the cart stands (side.js)
+        lane: 0, // where the player last chose to stand; it goes back there after driving round something
         wheel: 0,
         hurtT: 0,
         blinkT: r.range(1, 4),
@@ -236,16 +241,21 @@ export class Game {
     w.on('pre-solve', (contact) => {
       const a = ud(contact.getFixtureA()), b = ud(contact.getFixtureB());
       const pr = a.kind === 'proj' ? a : b.kind === 'proj' ? b : null;
-      if (!pr) return;
+      if (!pr) {
+        // carts standing to the side miss what is on the middle line, and each other
+        for (const [c, o] of [[a, b], [b, a]]) if (c.kind === 'captain' && this._sideOf(c.ref, o)) { contact.setEnabled(false); break; }
+        return;
+      }
       const other = pr === a ? b : a;
       const P = pr.ref;
-      if (other.kind === 'captain' && other.ref === P.owner && P.t < 0.45) contact.setEnabled(false);
+      if (P.past && P.past.has(other.ref || other)) contact.setEnabled(false);
+      else if (other.kind === 'captain' && other.ref === P.owner && P.t < 0.45) contact.setEnabled(false);
     });
     w.on('begin-contact', (contact) => {
       const a = ud(contact.getFixtureA()), b = ud(contact.getFixtureB());
       // fall damage: judged from the captain's speed when it lands, not from solver impulses
       for (const [s, o] of [[a, b], [b, a]]) {
-        if (s.kind !== 'captain' || (o.kind !== 'terrain' && o.kind !== 'block') || !this.damageOn) continue;
+        if (s.kind !== 'captain' || (o.kind !== 'terrain' && o.kind !== 'block') || !this.damageOn || this._sideOf(s.ref, o)) continue;
         const p = s.ref;
         const vy = -p.body.getLinearVelocity().y;
         if (vy > 6) this._sfx('land', { vol: clamp(vy / 14, 0.3, 1) });
@@ -272,6 +282,7 @@ export class Game {
           continue;
         }
         if (o.kind === 'captain' && o.ref === P.owner && P.t < 0.45) continue;
+        if (PASSABLE.has(o.kind) && nutPasses(P.z, o.kind)) { (P.past ||= new Set()).add(o.ref || o); continue; } // flies by in front of it (or behind)
         const vel = P.body.getLinearVelocity();
         const speed = Math.hypot(vel.x, vel.y);
         if (!P.firstHit && o.kind !== 'bumper') { // a toadstool bounce keeps the nut "in flight"
@@ -318,6 +329,12 @@ export class Game {
       this._impact(a, b, imp);
       this._impact(b, a, imp);
     });
+  }
+
+  // Is this cart standing far enough aside to miss that thing?
+  _sideOf(p, o) {
+    if (o.kind === 'captain') return cartPasses(p.z - o.ref.z, 'captain');
+    return PASSABLE.has(o.kind) && cartPasses(p.z, o.kind);
   }
 
   // `s` received an impact of magnitude imp from `o`.
@@ -653,7 +670,7 @@ export class Game {
     const body = this.world.createBody({ type: 'dynamic', position: V(x, y), bullet: true, angularDamping: 0.6, linearDamping: 0 });
     body.createFixture(planck.Circle(spec.r), { density: spec.density, friction: 0.55, restitution: 0.28, filterGroupIndex: -1 });
     body.setLinearVelocity(V(vx, vy));
-    const P = { kind, type, spec, owner, body, t: 0, firstHit: false, hitT: 0, squash: 0, used: false, fuse: 0, slowT: 0, dead: false, trailT: 0, blink: 0, dealt: 0 };
+    const P = { kind, type, spec, owner, body, t: 0, firstHit: false, hitT: 0, squash: 0, used: false, fuse: 0, slowT: 0, dead: false, trailT: 0, blink: 0, dealt: 0, z: kind === 'fallnut' || !this.line ? 0 : this.line(x) };
     body.setUserData({ kind: 'proj', ref: P });
     this.projectiles.push(P);
     return P;
@@ -682,6 +699,7 @@ export class Game {
     const v = power * VMAX;
     const vx = Math.cos(angle) * v, vy = Math.sin(angle) * v;
     if (Math.abs(vx) > 0.5) p.facing = vx > 0 ? 1 : -1;
+    this.line = this.shotDepth(p);
     const P = this._spawnProjectile('nut', type, spec, p, rest.x, rest.y, vx, vy);
     this.lead = P;
     this.events.onLaunch();
@@ -713,6 +731,12 @@ export class Game {
   _feet(p) {
     const pos = p.body.getPosition();
     return { x: pos.x, foot: pos.y - CART_R };
+  }
+
+  // How deep a shot from this captain is over any x: straight at the other one, wherever they stand.
+  shotDepth(p) {
+    const q = this.players[1 - p.id], a = p.body.getPosition(), b = q.body.getPosition();
+    return shotLine({ x: a.x, z: p.z }, { x: b.x, z: q.z });
   }
 
   restPos(p) {
@@ -789,7 +813,8 @@ export class Game {
     this._spotReward(p);
     if (Math.abs(this.wind - prev) >= 3) this._sfx('wind', { vol: 0.6 });
     p.stamina = STAMINA;
-    p.moveDir = 0;
+    p.moveDir = p.sideDir = 0;
+    p.lane = p.z;
     this.aiMoved = false;
     this.aiMoveGen = this.aiMove = null;
     this.turnTimer = this.opts.timer || 0;
@@ -973,7 +998,7 @@ export class Game {
     const P = this.players.map((p) => {
       const b = p.body, pos = b.getPosition(), v = b.getLinearVelocity();
       return [q4(pos.x), q4(pos.y), q3(v.x), q3(v.y), q2(p.hp), (p.dead ? 1 : 0) | (p.fell ? 2 : 0) | (b.isAwake() ? 4 : 0),
-        p.facing, q2(p.stamina), AMMO_KEYS.map((k) => (p.ammo[k] === Infinity ? -1 : p.ammo[k])), p.stats.shots, p.stats.hits, q2(p.stats.dmg), p.stats.blocks, AMMO_KEYS.indexOf(p.sel)];
+        p.facing, q2(p.stamina), AMMO_KEYS.map((k) => (p.ammo[k] === Infinity ? -1 : p.ammo[k])), p.stats.shots, p.stats.hits, q2(p.stats.dmg), p.stats.blocks, AMMO_KEYS.indexOf(p.sel), q3(p.z)];
     });
     const B = [], S = {};
     for (const blk of this.blocks) {
@@ -1035,7 +1060,8 @@ export class Game {
       AMMO_KEYS.forEach((k, j) => { p.ammo[k] = e[8][j] < 0 ? Infinity : e[8][j]; }); // JSON has no Infinity
       p.stats.shots = e[9]; p.stats.hits = e[10]; p.stats.dmg = e[11] / 100; p.stats.blocks = e[12];
       if (e[13] >= 0) p.sel = AMMO_KEYS[e[13]];
-      p.moveDir = 0;
+      p.z = p.lane = (e[14] || 0) / 1e3;
+      p.moveDir = p.sideDir = 0;
       p.moving = false;
       p.turnDmg = 0;
       p.projHitT = -9;
@@ -1059,6 +1085,7 @@ export class Game {
     this.forest.load(s.f, new Map(this.blocks.map((b) => [b.id, b])));
     if (this.events) this.events.load(s.ev);
     // nothing transient survives a hand-over
+    this.line = null;
     this.projectiles = [];
     this.lead = null;
     this.killQueue.length = this.afterStep.length = this.pendingFalls.length = 0;
@@ -1143,7 +1170,9 @@ export class Game {
     const k = 1 - Math.exp(-10 * realDt);
     const nx = lerp(pos.x, L.x, k), ny = lerp(pos.y, L.y, k);
     p.wheel += (nx - pos.x) / 0.28;
-    p.moving = Math.abs(L.x - pos.x) > 0.03;
+    const dz = ((L.z || 0) - p.z) * k;
+    p.moving = Math.abs(L.x - pos.x) > 0.03 || Math.abs(dz) > 0.004;
+    p.z += dz;
     p.body.setTransform(V(nx, ny), 0);
     p.facing = L.f;
     if (L.sel && p.ammo[L.sel] > 0) p.sel = L.sel;
@@ -1162,7 +1191,7 @@ export class Game {
       const pos = p.body.getPosition();
       const a = this.aim;
       this.emit('net', {
-        t: 'live', n: this.turnNo, x: Math.round(pos.x * 100) / 100, y: Math.round(pos.y * 100) / 100, f: p.facing,
+        t: 'live', n: this.turnNo, x: Math.round(pos.x * 100) / 100, y: Math.round(pos.y * 100) / 100, z: Math.round(p.z * 100) / 100, f: p.facing,
         pw: a ? Math.round(a.power * 100) / 100 : 0, an: a ? Math.round(a.angle * 100) / 100 : 0, sel: p.sel,
       });
     } else if (this.state === 'flight' || this.state === 'settle') {
@@ -1307,10 +1336,12 @@ export class Game {
     if (a.power < 0.95) a.maxed = false;
   }
 
-  setMove(dir) {
+  // dir: along the field (-1 left, +1 right); side: across it (-1 away from you, +1 toward you)
+  setMove(dir, side = 0) {
     const p = this.players[this.turn];
-    if (!this.canControl()) { p.moveDir = 0; return; }
+    if (!this.canControl()) { p.moveDir = p.sideDir = 0; return; }
     p.moveDir = dir;
+    p.sideDir = side;
     if (dir) p.facing = dir;
   }
 
@@ -1373,6 +1404,7 @@ export class Game {
       if (P.dead) continue;
       P.t += dt;
       if (P.caught > 0) { this.forest.holdCaught(P, dt); continue; }
+      if (!P.firstHit && P.kind !== 'fallnut' && this.line) P.z = this.line(P.body.getPosition().x);
       if (!P.firstHit && this.wind) {
         const m = P.body.getMass();
         P.body.applyForceToCenter(V(this.wind * WIND_ACC * m, 0), true);
@@ -1452,6 +1484,7 @@ export class Game {
       if (p.padFlight) {
         // bouncing across: land once the cart has come down and stopped falling
         p.padFlight.t += dt;
+        p.z = p.lane = p.z - clamp(p.z, -1.5 * dt, 1.5 * dt); // pads throw onto the middle line
         if (p.padFlight.t > 0.3 && Math.abs(v.y) < 1 && this._touching(p)) {
           p.padFlight = null;
           p.body.setLinearDamping(this.event === 'rain' ? 0.08 : 0.35);
@@ -1463,23 +1496,23 @@ export class Game {
         }
         continue;
       }
-      const moving = p === this.players[this.turn] && (this.state === 'aim' || this.state === 'ai-move') && p.moveDir && p.stamina > 0 && !p.dead && !p.remote;
+      const moving = p === this.players[this.turn] && (this.state === 'aim' || this.state === 'ai-move') && (p.moveDir || p.sideDir) && p.stamina > 0 && !p.dead && !p.remote;
       if (moving) {
         const grounded = Math.abs(v.y) < 2.5;
         const at = p.body.getPosition();
-        const pad = grounded && p.stamina >= PAD_COST ? padAt(this.land, { x: at.x, foot: at.y - CART_R }, p.moveDir) : null;
+        const pad = grounded && p.moveDir && p.stamina >= PAD_COST && Math.abs(p.z) <= PAD_HALF ? padAt(this.land, { x: at.x, foot: at.y - CART_R }, p.moveDir) : null;
         if (pad) {
           this._padJump(p, pad);
           continue;
         }
-        if (grounded && this._cliffAhead(p)) {
+        if (grounded && p.moveDir && this._cliffAhead(p)) {
           // the cart digs its heels in at the edge instead of driving off into the clouds
           p.body.setLinearVelocity(V(0, v.y));
-          p.moveDir = 0;
+          p.moveDir = p.sideDir = 0;
           p.moving = false;
           const pos = p.body.getPosition();
-          this.fx.burst(pos.x + p.facing * 0.6, pos.y - CART_R + 0.1, 'dust', 4, { speed: 1.5 });
-          this.fx.burst(pos.x + p.facing * 0.9, pos.y - CART_R, 'dirt', 3, { speed: 1.2, dir: -Math.PI / 2, color: this.theme.ground.dirtDark });
+          this.fx.burst(pos.x + p.facing * 0.6, pos.y - CART_R + 0.1, 'dust', 4, { speed: 1.5, z: p.z });
+          this.fx.burst(pos.x + p.facing * 0.9, pos.y - CART_R, 'dirt', 3, { speed: 1.2, z: p.z, dir: -Math.PI / 2, color: this.theme.ground.dirtDark });
           this._sfx('brake');
           this._hap('edge');
           this.emit('cliff');
@@ -1487,15 +1520,18 @@ export class Game {
         }
         if (grounded) {
           const vx = v.x, vy = v.y; // what the cart actually did last step (v is live)
-          p.body.setLinearVelocity(V(p.moveDir * MOVE_SPEED, vy));
-          // the gauge pays for ground covered, plus a bit for every metre climbed
-          p.stamina = Math.max(0, p.stamina - (Math.abs(vx) + CLIMB_COST * Math.max(0, vy)) * dt * STAMINA_PER_M);
-          p.wheel += vx * dt / 0.28;
+          const z0 = p.z, side = steer(this, p, dt, p.sideDir, p.moveDir);
+          p.body.setLinearVelocity(V(p.moveDir ? p.moveDir * MOVE_SPEED : vx * 0.2, vy));
+          // the gauge pays for ground covered, plus a bit for every metre climbed (going round
+          // something in the way is free: only the way forward counts)
+          p.stamina = Math.max(0, p.stamina - ((p.moveDir ? Math.abs(vx) + CLIMB_COST * Math.max(0, vy) : 0) * dt + side * SIDE_COST) * STAMINA_PER_M);
+          if (side && !p.isAI && !this.saidAside && cartPasses(p.z, 'block')) { this.saidAside = true; this.emit('aside'); }
+          p.wheel += (vx * dt + Math.abs(p.z - z0) * (p.moveDir ? 0 : p.facing)) / 0.28;
           p.moveSoundT -= dt;
           if (p.moveSoundT <= 0) { p.moveSoundT = 0.26; this._sfx('move', { vol: 0.5 }); }
           if (Math.random() < 0.3) {
             const pos = p.body.getPosition();
-            this.fx.burst(pos.x - p.moveDir * 0.5, pos.y - CART_R + 0.05, 'dust', 1, { speed: 0.8 });
+            this.fx.burst(pos.x - p.moveDir * 0.5, pos.y - CART_R + 0.05, 'dust', 1, { speed: 0.8, z: p.z - p.sideDir * 0.5 });
           }
         }
         p.moving = true;
@@ -1507,7 +1543,7 @@ export class Game {
   }
 
   _touching(p) {
-    for (let ce = p.body.getContactList(); ce; ce = ce.next) if (ce.contact.isTouching()) return true;
+    for (let ce = p.body.getContactList(); ce; ce = ce.next) if (ce.contact.isTouching() && !this._sideOf(p, ce.other.getUserData() || {})) return true;
     return false;
   }
 
@@ -1610,7 +1646,7 @@ export class Game {
     if (!p.remote && (this.players[0].dead || this.players[1].dead) && (this.state === 'intro' || this.state === 'aim' || this.state === 'ai-think' || this.state === 'ai-move' || this.state === 'ai-aim' || this.state === 'event')) {
       // e.g. drove off a cliff, or sank while the turn banner was up: the turn is over
       this.aim = null;
-      p.moveDir = 0;
+      p.moveDir = p.sideDir = 0;
       this._stretch(null);
       this.setState('settle');
     }
@@ -1653,7 +1689,8 @@ export class Game {
           if (r.value && !p.dead) {
             const x = p.body.getPosition().x;
             this.aiMove = { ...r.value, lastX: x, still: 0, flew: false };
-            p.moveDir = p.facing = r.value.dir;
+            p.moveDir = r.value.dir;
+            if (r.value.dir) p.facing = r.value.dir;
             this.setState('ai-move');
             break;
           }
@@ -1675,14 +1712,26 @@ export class Game {
         const m = this.aiMove;
         if (p.padFlight) { m.flew = true; p.moveDir = 0; break; }
         const pos = p.body.getPosition();
-        let done = (m.x - pos.x) * m.dir <= 0.12 || p.stamina <= 0 || this.stateT > 9;
+        // first over to the side it wants to stand on
+        if (m.z != null && Math.abs(m.z - p.z) > 0.05 && !m.gaveUp && p.stamina > 0) {
+          const s = Math.sign(m.z - p.z);
+          if (p.sideDir === s && p.z === m.lastZ) m.gaveUp = true; // something is in the way
+          m.lastZ = p.z;
+          p.sideDir = s;
+          p.moveDir = 0;
+          break;
+        }
+        p.sideDir = 0;
+        if (m.dir) p.moveDir ||= m.started ? 0 : m.dir;
+        m.started = true;
+        let done = !m.dir || (m.x - pos.x) * m.dir <= 0.12 || p.stamina <= 0 || this.stateT > 9;
         if (m.flew) { m.flew = false; m.still = 0; } // just landed off a pad: keep going
         else if (!p.moveDir) done = true; // braked at a cliff
         if (Math.abs(pos.x - m.lastX) < 0.01) m.still += dt; else m.still = 0;
         m.lastX = pos.x;
         if (m.still > 0.7) done = true;
         if (done) {
-          p.moveDir = 0;
+          p.moveDir = p.sideDir = 0;
           this.aiMove = null;
           this._aiArrived(p);
           this.setState('ai-think');
@@ -1785,7 +1834,7 @@ export class Game {
         if (P.trailT <= 0 && !P.firstHit) {
           P.trailT = 0.045;
           if (P === this.lead) {
-            this.currentTrail.push({ x: pos.x, y: pos.y, s: this.currentTrail.length % 3 === 0 ? 0.13 : 0.07 });
+            this.currentTrail.push({ x: pos.x, y: pos.y, z: P.z, s: this.currentTrail.length % 3 === 0 ? 0.13 : 0.07 });
           }
           if (P.pound) this.fx.add({ x: pos.x, y: pos.y + 0.3, vx: 0, vy: 0, type: 'trailpuff', life: 0.25, size: 0.16, color: 'rgba(255,255,255,0.85)', g: 0, drag: 0 });
           if (P.dash) this.fx.add({ x: pos.x, y: pos.y, vx: 0, vy: 0, type: 'trailpuff', life: 0.3, size: 0.18, color: 'rgba(255,240,160,0.8)', g: 0, drag: 0 });
@@ -2049,9 +2098,19 @@ export class Game {
 
     // spots (strips, signs, pads), then captains and their 깡단
     drawSpots(ctx, this, view);
-    this.crew.drawBack(ctx);
-    for (const p of this.players) this._drawCaptain(ctx, p);
-    this.crew.drawFront(ctx);
+    const across = (p, draw) => {
+      if (!p.z) return draw();
+      const q = p.body.getPosition(), k = 1 + p.z * 0.05, foot = -q.y + CART_R;
+      ctx.save();
+      ctx.translate(q.x, foot + p.z * (p.z > 0 ? 0.2 : 0.06));
+      ctx.scale(k, k);
+      ctx.translate(-q.x, -foot);
+      draw();
+      ctx.restore();
+    };
+    for (const p of [...this.players].sort((a, b) => a.z - b.z)) {
+      across(p, () => { this.crew.drawBack(ctx, p); this._drawCaptain(ctx, p); this.crew.drawFront(ctx, p); });
+    }
 
     // projectiles
     for (const P of this.projectiles) {
@@ -2259,9 +2318,10 @@ export class Game {
       const bp = B.body.getPosition();
       return Math.abs(bp.x - rest.x) < 16 && Math.abs(bp.y - rest.y) < 12;
     });
-    const probe = planck.Vec2(0, 0);
+    const probe = planck.Vec2(0, 0), depth = this.shotDepth(p);
     const hitsBlock = (px, py) => {
-      for (const B of near) {
+      const z = depth(px);
+      if (!nutPasses(z, 'block')) for (const B of near) {
         const bp = B.body.getPosition();
         if (Math.abs(bp.x - px) > 2 || Math.abs(bp.y - py) > 2) continue;
         for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
@@ -2270,6 +2330,7 @@ export class Game {
         }
       }
       for (const body of solids) {
+        if (nutPasses(z, body.getUserData().kind)) continue;
         for (let f = body.getFixtureList(); f; f = f.getNext()) {
           if (f.isSensor()) continue;
           for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0]]) {
@@ -2284,8 +2345,8 @@ export class Game {
       vy -= GRAV * h;
       x += vx * h;
       y += vy * h;
-      if (this.terrain.solid(x, y) || (i % 2 === 0 && hitsBlock(x, y))) return { pts, hit: [x, y], max: steps };
-      if (i % 3 === 0) pts.push([x, y]);
+      if (this.terrain.solid(x, y) || (i % 2 === 0 && hitsBlock(x, y))) return { pts, hit: [x, y, depth(x)], max: steps };
+      if (i % 3 === 0) pts.push([x, y, depth(x)]);
     }
     return { pts, hit: null, max: steps };
   }
@@ -2418,7 +2479,7 @@ export class Game {
     this.pointers.clear();
     this.pinch = null;
     if (this.aim && !this.aim.ai) this.aim = null;
-    for (const p of this.players) if (!p.isAI) p.moveDir = 0;
+    for (const p of this.players) if (!p.isAI) p.moveDir = p.sideDir = 0;
     this._stretch(null);
   }
 

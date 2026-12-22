@@ -2,6 +2,7 @@
 // spider webs (catch a nut for a moment), dandelions (flip the wind), beehives hung from
 // branches (drop when the tree is hit) and nut baskets (bonus ammo). Also places the
 // neutral props and each side's home tree.
+import { nutPasses } from './side.js';
 import * as Art from './art.js';
 import { WORLD } from './terrain.js';
 import { PROPS, CRATE } from './levels.js';
@@ -294,7 +295,7 @@ export class Forest {
       g.afterStep.push(() => this._hitCanopy(tree, P));
     } else if (obj.kind === 'web') {
       const web = obj.ref;
-      if (web.broken || web.holding || P.caught || P.kind === 'fallnut') return;
+      if (web.broken || web.holding || P.caught || P.kind === 'fallnut' || nutPasses(P.z, 'web')) return;
       g.afterStep.push(() => this._catch(web, P));
     } else if (obj.kind === 'dandelion') {
       const d = obj.ref;
@@ -519,12 +520,12 @@ export class Forest {
     const solid = [], soft = [];
     for (const tree of this.trees) {
       if (tree.dead) continue;
-      for (let y = tree.ground + 0.4; y < tree.ground + tree.h - tree.canopyR * 0.4; y += 0.6) solid.push({ x: tree.x, y, rad: 0.38 });
+      for (let y = tree.ground + 0.4; y < tree.ground + tree.h - tree.canopyR * 0.4; y += 0.6) solid.push({ x: tree.x, y, rad: 0.38, kind: 'tree' });
       soft.push({ x: tree.x, y: tree.ground + tree.h, rad: tree.canopyR * 0.85, slow: TREE.slow });
     }
-    for (const web of this.webs) if (!web.torn) solid.push({ x: web.x, y: web.y, rad: web.r * 0.9 });
+    for (const web of this.webs) if (!web.torn) solid.push({ x: web.x, y: web.y, rad: web.r * 0.9, kind: 'web' });
     for (const s of this.stumps) solid.push({ x: s.x, y: s.ground + 0.25, rad: 0.5 });
-    for (const b of this.bumpers) solid.push({ x: b.x, y: b.ground + 1.0, rad: 0.8 });
+    for (const b of this.bumpers) solid.push({ x: b.x, y: b.ground + 1.0, rad: 0.8, kind: 'bumper' });
     return { solid, soft };
   }
 

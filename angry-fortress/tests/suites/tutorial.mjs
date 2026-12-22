@@ -59,7 +59,7 @@ export default {
     t.check(hp1 >= 99, `the tutorial CPU hit on its first shot (hp ${hp1})`);
 
     // 3. drive
-    await waitCoach(/◀ ▶/, 'how to drive');
+    await waitCoach(/스틱을 밀면/, 'how to drive');
     const btn = await page.locator('#mv-right').boundingBox();
     t.check((await coach()).hand.includes('tap'), 'no finger on the move button');
     await page.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2);

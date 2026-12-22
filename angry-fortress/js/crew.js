@@ -29,6 +29,7 @@ const LINES = {
   whiff: ['어디 쏜 거야?!', '구름 맛있겠다…', '바람 탓이야!', '안 보였어!'],
   hurry: ['빨리 쏴~!', '깡 언제 해?', '졸려…', '쏴! 쏴!'],
   gust: ['바람 장난 아니야!', '모자 날아가!', '으으 추워!'],
+  dodge: ['휴우~', '비켰지롱!', '안 맞았지롱!'],
   pad: ['슝~!', '날아라 깡!', '꽉 잡아!', '우와아아!'],
 };
 
@@ -111,6 +112,11 @@ export class Crew {
         this._pose(run, 'peek', 1.6);
         this._pose(hat, 'cry', 1.2, { pose: 'flex', hold: 0.9 });
         say(Math.random() < 0.5 ? hat : run, 'whiff', 0.8);
+        break;
+      case 'dodge':
+        this._pose(hat, 'cheer', 1.4);
+        this._pose(run, 'dance', 1.4);
+        say(hat);
         break;
       case 'pad':
         this._pose(hat, 'cheer', 1.6);
@@ -264,13 +270,14 @@ export class Crew {
   }
 
   // the runner, behind the cart (unless it is hanging off the back of it)
-  drawBack(ctx) {
-    for (const [, run] of this.squad) if (!run.cling) this._draw(ctx, run);
+  drawBack(ctx, p) {
+    for (const [, run] of this.squad) if (run.p === p && !run.cling) this._draw(ctx, run);
   }
 
   // the one on the hat over the captain, and a runner clinging to the rim
-  drawFront(ctx) {
+  drawFront(ctx, p) {
     for (const [hat, run] of this.squad) {
+      if (run.p !== p) continue;
       if (run.cling) this._draw(ctx, run);
       this._draw(ctx, hat);
     }

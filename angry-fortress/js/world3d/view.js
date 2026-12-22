@@ -117,7 +117,7 @@ export class World3D {
     for (const n of this.nuts.gone) if (n.last && n.P.kind !== 'fall' && n.last[1] > WORLD.SEA) this.dir.landed(n.last[0], n.last[1]);
     this.dir.update(dt, vw, vh, shx, shy);
     const cam = this.dir.cam;
-    g.players.forEach((p, i) => { const q = p.body.getPosition(); this.focus[i].set(q.x, q.y + 0.6, 0); });
+    g.players.forEach((p, i) => { const q = p.body.getPosition(); this.focus[i].set(q.x, q.y + 0.6, p.z); });
     this.folk.sync(dt, cam);
     this.blocks.sync();
     this.trees.sync(dt, cam, this.focus);
@@ -165,14 +165,14 @@ export class World3D {
     this.frames = (this.frames || 0) + 1;
   }
 
-  toScreen(x, y) { return this.dir.project(x, y, 0, this.vw || this.g.cssW, this.vh || this.g.cssH); }
+  toScreen(x, y, z = 0) { return this.dir.project(x, y, z, this.vw || this.g.cssW, this.vh || this.g.cssH); }
 
-  aimAngle(rest, dx, dy) { return this.dir.aimAngle(rest, dx, dy, this.vw, this.vh); }
+  aimAngle(rest, dx, dy) { return this.dir.aimAngle({ ...rest, z: this.g.players[this.g.turn].z }, dx, dy, this.vw, this.vh); }
 
   // Run a 2D drawing made for the side view as if the world point (x, y) were where the 3D camera
   // sees it, at a size that stays readable.
-  pin(ctx, dpr, x, y, lo, hi, draw, edge = 0) {
-    const p = this.toScreen(x, y), cam = this.g.cam, z = clamp(p.ppm, lo, hi), was = cam.zoom;
+  pin(ctx, dpr, x, y, lo, hi, draw, edge = 0, depth = 0) {
+    const p = this.toScreen(x, y, depth), cam = this.g.cam, z = clamp(p.ppm, lo, hi), was = cam.zoom;
     if (p.behind) return;
     if (edge && p.x > 0 && p.x < this.vw) p.x = clamp(p.x, edge, this.vw - edge); // keep it whole at the sides
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (p.x - x * z), dpr * (p.y + y * z));
@@ -185,19 +185,20 @@ export class World3D {
     for (const p of g.players) {
       if (p.dead) continue;
       const q = p.body.getPosition();
-      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40);
+      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40, p.z);
     }
     const a = g.aim, cur = g.players[g.turn];
-    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58); }
-    for (const m of g.emotes) { const q = g.players[m.p].body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3, 24, 46, () => g._drawEmote(ctx, m)); }
-    for (const pair of g.crew.squad) for (const m of pair) if (m.bubble) this.pin(ctx, dpr, m.x + m.ox, -(m.y + m.oy), 24, 46, () => g.crew.drawBubbles(ctx, g.cam.zoom, m));
+    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58, cur.z); }
+    for (const m of g.emotes) { const q = g.players[m.p].body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3, 24, 46, () => g._drawEmote(ctx, m), 0, g.players[m.p].z); }
+    for (const pair of g.crew.squad) for (const m of pair) if (m.bubble) this.pin(ctx, dpr, m.x + m.ox, -(m.y + m.oy), 24, 46, () => g.crew.drawBubbles(ctx, g.cam.zoom, m), 0, m.p.z);
     // floating numbers
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const t of g.fx.texts) {
-      const p = this.toScreen(t.x, t.y);
+      const near = g.players.find((q) => { const a = q.body.getPosition(); return Math.abs(a.x - t.x) < 1.2 && t.y - a.y > 0 && t.y - a.y < 6; }); // a number over a captain
+      const p = this.toScreen(t.x, t.y, near ? near.z : 0);
       if (p.behind) continue;
       const k = t.life / t.max, pop = t.pop < 1 ? 0.6 + 0.6 * Math.sin(t.pop * Math.PI * 0.75) : 1, px = clamp(t.size * p.ppm, 17, 58) * pop;
       ctx.globalAlpha = Math.min(1, k * 3);

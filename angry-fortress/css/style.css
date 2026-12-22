@@ -506,29 +506,56 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .hud-bottom.off { opacity: 0.35; transform: translateY(8px); }
 .hud-bottom.off button, .hud-bottom.off .slot { pointer-events: none; }
 .movepad {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--hud);
+  --d: 112px;
+  --fuel: 100%;
+  position: relative;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  /* the rim is the fuel gauge, the middle the stick's well */
+  background:
+    radial-gradient(circle closest-side, #6a4a34 0 calc(100% - 9px), transparent calc(100% - 8px)),
+    conic-gradient(#ffc648 var(--fuel), rgba(30, 18, 12, 0.75) 0);
+  box-shadow: 0 3px 0 var(--ink);
+  pointer-events: auto;
+  touch-action: none;
 }
-.mbtn {
+.mv {
+  position: absolute;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 36%;
+  height: 36%;
+  border: 0;
+  background: none;
+  color: #fff1d8;
+  opacity: 0.85;
+  font-size: 19px;
+  pointer-events: auto;
+}
+.mv.held { opacity: 1; color: #ffd84a; }
+.mv.left { left: 5%; top: 32%; }
+.mv.right { right: 5%; top: 32%; }
+.mv.up { left: 32%; top: 5%; }
+.mv.down { left: 32%; bottom: 5%; }
+.mv.up svg { transform: rotate(-90deg); }
+.mv.down svg { transform: rotate(90deg); }
+.mv-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  height: 34%;
+  margin: -17% 0 0 -17%;
   border: 3px solid var(--ink);
   border-radius: 50%;
   background: linear-gradient(180deg, #fffaf0, var(--cream-2));
-  box-shadow: 0 3px 0 var(--ink);
-  font-size: 22px;
-  pointer-events: auto;
+  pointer-events: none;
+  transition: transform 0.12s;
 }
-.mbtn.held { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); background: linear-gradient(180deg, #ffe879, var(--yellow-2)); }
-.stamina { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #fff; font-size: 11px; width: 50px; }
-.st-track { width: 100%; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
-.st-track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffe07a, #ffb13b); transition: width 0.1s linear; }
+.movepad.on .mv-knob { transition: none; background: linear-gradient(180deg, #ffe879, var(--yellow-2)); }
 .hint {
   align-self: center;
   margin-bottom: 8px;
@@ -794,7 +821,7 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   .pcard { width: clamp(140px, 25vw, 220px); }
   .pface { width: 34px; height: 34px; }
   .hpbar { height: 13px; }
-  .mbtn { width: 48px; height: 48px; }
+  .movepad { --d: 98px; }
   .slot { width: 46px; height: 46px; border-radius: 13px; }
   .tip { bottom: calc(72px + var(--safe-b)); }
   .panel { padding: 12px 16px; }

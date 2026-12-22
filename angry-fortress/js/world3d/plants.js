@@ -104,7 +104,7 @@ export class Plants {
         const ty = land.topAt(px, y, z);
         if (ty == null || Math.abs(ty - y) > 0.9) continue;
         const edge = z > zf - 0.5 || z < -zb + 1.6; // long grass at the back and over the front lip
-        const near = Math.abs(z) < 1.0;
+        const near = z > -1.9 && z < 2.1; // short where carts drive
         const h = near ? 0.62 + 0.3 * hash(s, k + 60) : edge ? 1.1 + 0.8 * hash(s, k + 60) : 0.8 + 0.6 * hash(s, k + 60);
         put('grass', px, ty - 0.02, z, [0.9 + 0.5 * hash(s, k + 70), h * (this.winter ? 0.55 : 1), 0.9 + 0.5 * hash(s, k + 71)], hash(s, k + 80) * 3, c.setRGB(1, 1, 0.55 + 0.45 * hash(s, k + 90)), slope);
       }
@@ -112,7 +112,7 @@ export class Plants {
     land.eachTop(0.5, (x, y, u, s) => {
       if (land.paintCols.length && land.paintAt(x, y - 0.1, paint) > 0.4) return;
       const i = clamp(Math.round(x / t.cell), 1, t.nx - 1), zf = land.front[i] - 0.5, zb = land.back[i] - 0.9;
-      const spot = (a, front) => (front ? 1.35 + a * Math.max(0.1, zf - 1.35) : -1.5 - a * Math.max(0.2, zb - 1.5));
+      const spot = (a, front) => (front ? 2.3 + a * Math.max(0.1, zf - 2.3) : -2.1 - a * Math.max(0.2, zb - 2.1));
       const lay = (key, z, sc, color, sink = 0.03) => { const ty = land.topAt(x, y, z); if (ty != null && Math.abs(ty - y) < 1) put(key, x, ty - sink, z, sc, hash(s, 9) * 6.28, color); };
       for (let k = 0; k < 2; k++) {
         const a = hash(s, 10 + k), front = k === 1, z = spot(hash(s, 12 + k), front);
