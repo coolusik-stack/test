@@ -139,7 +139,7 @@ export class Director {
       const top = this.g.terrain.surfaceY(clamp(n.x, 0.5, WORLD.W - 0.5));
       const y = top > 0 ? Math.max(n.y, top - 0.3) : n.y; // never follow a walnut under the ground
       const pts = [[n.x - 2.4, y - 1.8], [n.x + 2.4, y - 1.8], [n.x, y + 2.2], [n.x + clamp(v.x * 0.3, -7, 7), y + clamp(v.y * 0.2, -4, 3)]];
-      if (top > 0 && y - top < 9) pts.push([n.x, top - 1]);
+      if (top > 0 && y - top < 13) pts.push([n.x, top - 1]); // the ground below, for a sense of height
       const L = live.firstHit ? null : this.landing(live);
       let yaw = 0.6 * dir, k = 0;
       if (L) {
@@ -170,7 +170,7 @@ export class Director {
     const rise = clamp((b.y - a.y) / Math.max(12, Math.abs(b.x - a.x)), -0.4, 0.4);
     const pitch = clamp(0.2 - rise * 0.35 + 0.07 * portrait, 0.1, 0.34);
     // turn round behind the shoulder only as far as the shooter needs to look big enough
-    const want = (mine ? 0.2 : 0.155) * (1 - 0.45 * portrait), first = mine ? 0.34 : 0.16, last = mine ? 0.85 + 0.25 * portrait : 0.5 + 0.4 * portrait;
+    const want = (mine ? 0.2 : 0.155) * (1 - 0.45 * portrait), first = mine ? 0.34 : 0.16, last = mine ? 0.85 + 0.42 * portrait : 0.5 + 0.4 * portrait;
     let best = null;
     for (let yaw = first; yaw <= last + 0.001; yaw += 0.085) {
       best = this.fit(pts, yaw * f, pitch, fov, vw, vh, { lift: 0.18 });

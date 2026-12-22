@@ -21,7 +21,7 @@ const from = +((process.argv.find((a) => a.startsWith('--from=')) || '').slice(7
 const server = await serve(join(here, '..'));
 const browser = await chromium.launch();
 const page = await browser.newPage();
-await page.goto(server.url + 'index.html');
+await page.goto(server.url + 'index.html?look=2d');
 await page.waitForFunction(() => window.__af && window.planck);
 
 const md = [`### 도토리깡 balance — CPU vs CPU, ${N} matches per map`, ''];

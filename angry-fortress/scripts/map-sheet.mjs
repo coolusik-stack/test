@@ -19,7 +19,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 600 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(server.url + 'index.html?hq=1');
+await page.goto(server.url + 'index.html?hq=1&look=2d');
 await page.waitForFunction(() => window.__af && window.planck);
 await page.evaluate(() => document.fonts.ready);
 for (const theme of maps) {

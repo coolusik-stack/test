@@ -4,7 +4,7 @@
 //   land.js     the islands, rebuilt where a crater bites     plants.js  what grows on and under them
 //   folk.js     captains, carts, 깡단                         things.js  blocks, nuts, trees, props
 //   sky.js      sky, clouds, water, weather                  fx.js      bursts, trails, aim guide
-//   director.js the camera
+//   director.js the camera                               portrait.js pictures for menus and HUD
 import * as THREE from '../../vendor/three.module.min.js';
 import { loadAssets } from './assets.js';
 import { clamp } from './style.js';
@@ -15,9 +15,10 @@ import { Blocks, Nuts, Trees, Props } from './things.js';
 import { Sky } from './sky.js';
 import { Fx } from './fx.js';
 import { Director } from './director.js';
+import { Studio } from './portrait.js';
 import { WORLD } from '../terrain.js';
 
-export { loadAssets };
+export { loadAssets, Studio };
 
 let gl = null; // one renderer for the whole session (phones allow only a few)
 
@@ -100,12 +101,16 @@ export class World3D {
 
   step(dt, vw, vh, shx, shy) {
     const g = this.g;
-    if (this.land.update()) {
+    const done = this.land.update();
+    if (this.land.fresh) {
+      this.land.fresh = false;
+      for (const c of this.land.changed || []) if (c.r > 0.5) this.fx.crater(c.x, c.y, Math.min(3, c.r));
+    }
+    if (done) {
       this.plants.build();
       this.props.reground();
       this.sky.flow();
       this.stats.buildMs = this.land.buildMs;
-      if (this.land.changed) for (const c of this.land.changed) if (c.r > 0.5) this.fx.crater(c.x, c.y, Math.min(3, c.r));
     }
     this.fx.spray = this.sky.spray;
     this.nuts.sync(dt);
@@ -131,7 +136,18 @@ export class World3D {
     this.hemi.intensity = this.day.h * (1 - 0.25 * rain);
   }
 
+  // the phone is struggling (the game has lowered its sharpness): lighter shadows and less grass too
+  ease() {
+    this.low = true;
+    this.sun.shadow.mapSize.setScalar(1024);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.plants.low = true;
+    this.plants.build();
+  }
+
   resize(vw, vh, dpr) {
+    if (dpr <= 1.3 && !this.low) this.ease();
     const pr = Math.min(dpr, 2);
     if (this.vw === vw && this.vh === vh && this.pr === pr) return;
     this.vw = vw; this.vh = vh; this.pr = pr;

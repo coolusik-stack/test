@@ -39,8 +39,21 @@ const want3d = () => (forcedLook || settings.view) !== '2d';
 let world3d = null; // the module, once everything it needs has loaded
 let loading3d = null;
 function load3d() {
-  loading3d ||= import('./world3d/view.js').then(async (m) => { await m.loadAssets(); return (world3d = m); }).catch((e) => { console.warn('3D not loaded:', e && e.message); loading3d = null; return null; });
+  loading3d ||= import('./world3d/view.js').then(async (m) => {
+    await m.loadAssets();
+    // faces, nuts and carts in the menus are photographed from the same models
+    try { Art.useStudio(new m.Studio()); refreshPictures(); } catch (e) { /* they stay drawn */ }
+    return (world3d = m);
+  }).catch((e) => { console.warn('3D not loaded:', e && e.message); loading3d = null; return null; });
   return loading3d;
+}
+// A phone too slow even at the lowest sharpness goes back to 2D by itself, once, and says so.
+function leave3d() {
+  if (forcedLook || !game || !game.r3d) return;
+  settings.view = '2d';
+  storage.set('af.settings', settings);
+  game.detach3D();
+  hint('이 휴대폰에선 2D가 더 부드러워요. 전투 준비에서 언제든 바꿀 수 있어요', 5);
 }
 function go3d(g) {
   if (!want3d()) return;
@@ -77,16 +90,18 @@ if (!perf.fixed) try {
 } catch (e) { /* no storage */ }
 
 function watchFrames(dt) {
-  if (perf.fixed || perf.level >= DPR_STEPS.length - 1 || document.hidden || !game || game.paused || (screen !== 'battle' && !game.opts.demo)) { perf.frames = perf.sum = 0; return; }
+  const last = perf.level >= DPR_STEPS.length - 1;
+  if (perf.fixed || (last && !(game && game.r3d)) || document.hidden || !game || game.paused || (screen !== 'battle' && !game.opts.demo)) { perf.frames = perf.sum = 0; return; }
   if (dt > 0.25) return; // a stall (tab switch, GC pause) says nothing about steady speed
   perf.frames++;
   perf.sum += dt;
   if (perf.sum < 2) return;
   const fps = perf.frames / perf.sum;
   perf.frames = perf.sum = 0;
-  perf.slow = fps < 42 ? perf.slow + 1 : 0;
-  if (perf.slow < 2) return;
+  perf.slow = fps < (last ? 22 : 42) ? perf.slow + 1 : 0;
+  if (perf.slow < (last ? 4 : 2)) return;
   perf.slow = 0;
+  if (last) { leave3d(); return; }
   perf.level++;
   perf.worst = Math.max(perf.worst, perf.level);
   try { localStorage.setItem('af.q', String(perf.level)); } catch (e) { /* no storage */ }
@@ -218,6 +233,8 @@ function tickCrewCanvases(now) {
   for (const [cv, c] of crewCanvases) {
     if (!cv.isConnected) { crewCanvases.delete(cv); continue; }
     if (cv.closest('[hidden]')) continue; // hidden: skip the work (and no layout pass to find out)
+    if (now - (c.at || 0) < 40) continue; // 25 pictures a second is plenty for a mascot
+    if (Art.shootMate(cv, c.team, c.team ? {} : myLook(), c.pose === 'flex' ? 'flex' : 'cheer', ((now - c.t0) / 1000) % 60)) { c.at = now; continue; }
     const g = cv.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cv.width, cv.height);
@@ -711,6 +728,14 @@ function put(el, key, val) {
   if (key === 'text') el.textContent = val;
   else if (key.startsWith('class:')) el.classList.toggle(key.slice(6), val);
   else el.style[key] = val;
+}
+
+// the 3D models have just arrived: retake the pictures already on screen
+function refreshPictures() {
+  if (game && !$('#hud').hidden) {
+    for (const p of game.players) Art.drawCaptainIcon($(`#pcard-${p.id} .pface`), p.team, p.look);
+    for (const b of $$('#ammo .slot')) Art.drawAmmoIcon(b.querySelector('canvas'), b.dataset.type);
+  }
 }
 
 function setupHud() {

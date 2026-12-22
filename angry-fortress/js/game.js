@@ -2439,6 +2439,12 @@ export class Game {
     return true;
   }
 
+  detach3D() {
+    const w = this.r3d;
+    this.r3d = null;
+    if (w) w.dispose();
+  }
+
   destroy() {
     this.gone = true;
     if (this.r3d) { this.r3d.dispose(); this.r3d = null; }

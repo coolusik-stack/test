@@ -59,7 +59,7 @@ export class Sky {
           float a = view.x + atan( v.x * view.z ), e = view.y * 0.5 + atan( v.y * view.w ) * 1.15;
           vec2 uv = vec2( 0.5 + a / span.x, 0.5 + e / span.y );
           uv.x = abs( mod( uv.x + 1.0, 2.0 ) - 1.0 ); // mirrored at the sides
-          gl_FragColor = vec4( texture2D( t, vec2( uv.x, clamp( uv.y, 0.004, 0.996 ) ) ).rgb * dim, 1.0 );
+          gl_FragColor = vec4( texture2D( t, vec2( uv.x, clamp( abs( uv.y ), 0.004, 0.996 ) ) ).rgb * dim, 1.0 );
         }`,
     });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);

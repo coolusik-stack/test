@@ -3733,7 +3733,14 @@ export function drawEventIcon(canvas, kind) {
 // ---------------------------------------------------------------------
 //  UI icons
 // ---------------------------------------------------------------------
+// With the 3D models in, the little pictures in the menus and the HUD are taken of them instead of
+// drawn (js/world3d/portrait.js). Each call says whether it managed.
+let studio = null;
+export function useStudio(s) { studio = s; }
+export function shootMate(canvas, team, look, pose, time) { return !!studio?.mate(canvas, team, look, pose, time); }
+
 export function drawAmmoIcon(canvas, type) {
+  if (canvas && studio?.nut(canvas, type)) return;
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
@@ -3756,7 +3763,7 @@ export function drawAmmoIcon(canvas, type) {
 }
 
 export function drawCaptainIcon(canvas, team, look) {
-  if (!canvas) return;
+  if (!canvas || studio?.face(canvas, team, look)) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   ctx.save();
@@ -3774,7 +3781,7 @@ export function drawCaptainIcon(canvas, team, look) {
 
 // A whole captain in a UI canvas (the 깡단 옷장 preview): cart, tail, head and sling, no ammo.
 export function drawCaptainFigure(canvas, team, look, time = 0) {
-  if (!canvas) return;
+  if (!canvas || studio?.figure(canvas, team, look, time)) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   ctx.save();
@@ -3800,6 +3807,7 @@ export function drawLookIcon(canvas, kind, id, team = 0, who) {
     drawCaptainIcon(canvas, team, kind === 'hat' ? { hat: id, who } : { who: id, bare: true });
     return;
   }
+  if (kind === 'cart' && studio?.cart(canvas, id)) { ctx.restore(); return; }
   if (kind === 'cart') {
     const k = m / 2.0;
     ctx.setTransform(k, 0, 0, k, w / 2, h * 0.42);

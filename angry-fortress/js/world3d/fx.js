@@ -78,6 +78,7 @@ export class Fx {
     this.c = new THREE.Color();
     this.o = new THREE.Object3D();
     this.colors = new Map();
+    this.dust = mixc(game.theme.ground.dirtLight || '#a08060', '#fff4e4', 0.55); // smoke picks up the soil's colour
   }
 
   rgb(s, fb) {
@@ -115,7 +116,7 @@ export class Fx {
     }
     for (let i = 0; i < (this.low ? 7 : 14); i++) {
       const q = (i / 14) * 6.28;
-      this.own.push({ k: 'dust', x: x + Math.cos(q) * r * 0.7, y: y + 0.2, z: Math.sin(q) * r * 0.7, vx: Math.cos(q) * 3.2, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(q) * 2.4, s: 0.6 * r + Math.random() * 0.5, grow: 1.5, c: mixc(st.dirtLight || st.dirt, '#ffffff', 0.4), life: 1.1 + Math.random() * 0.7, max: 1.8, cell: i % 8 });
+      this.own.push({ k: 'dust', x: x + Math.cos(q) * r * 0.7, y: y + 0.2, z: Math.sin(q) * r * 0.7, vx: Math.cos(q) * 3.2, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(q) * 2.4, s: 0.38 * r + Math.random() * 0.35, grow: 1.3, c: mixc(st.dirtLight || st.dirt, '#ffffff', 0.4), life: 0.7 + Math.random() * 0.5, max: 1.2, cell: i % 8 });
     }
   }
 
@@ -128,33 +129,6 @@ export class Fx {
     this.r = 0;
 
     let id = 0;
-    for (const p of parts) {
-      id = p._i ??= (this.count = (this.count || 0) + 1);
-      const age = p.max - p.life, k = p.life / p.max, z = (hash(id, 1) - 0.42) * (0.5 + age * 2.6);
-      const a2 = Math.min(1, k * 2.4);
-      switch (p.type) {
-        case 'ring': { const r = ((p.size || 0.3) + (1 - k) * (p.grow || 1) * 0.35) * 2.2; this.put(p.x, p.y, 0.4, r, r, 0, CELLS.ring, 0.6, this.rgb('#fff4d8'), k * 0.9); break; }
-        case 'flashball': { const r = p.size * 4.4; this.put(p.x, p.y, 0.5, r, r, 0, CELLS.glow, 1, this.rgb('#ffdf9a'), k); if (!p._lit) { p._lit = true; this.flash(p.x, p.y, p.size); } break; }
-        case 'fire': {
-          const r = p.size * (1 + (1 - k) * 1.5) * 2.1;
-          c.setHSL(0.02 + 0.11 * k * k, 1, 0.28 + 0.42 * k * k);
-          this.put(p.x, p.y, z * 0.7, r, r, id * 2.4 + age * 1.5, id % 8, 0.55 + 0.35 * k, c, Math.min(1, k * 1.5));
-          break;
-        }
-        case 'smoke': { const r = p.size * (1 + (1 - k) * (p.grow || 1) * 1.2) * 2.5; this.put(p.x, p.y, z, r, r, id * 1.7 + age * 0.5, id % 8, 0, c.copy(this.rgb(p.color, '#8a8280')).lerp(this.rgb('#e8e0da'), 0.35 + 0.3 * (1 - k)), Math.min(1, k * 1.5) * Math.min(1, age * 9) * 0.8); break; }
-        case 'puff': { const r = p.size * (1 + (1 - k) * (p.grow || 1)) * 2.3; this.put(p.x, p.y, z, r, r, id * 1.7 + age * 0.6, id % 8, 0, this.rgb(p.color, '#e8dccc'), k * 0.85); break; }
-        case 'spark': { const v = Math.hypot(p.vx, p.vy); this.put(p.x, p.y, z, 0.35 + v * 0.05, 0.16, Math.atan2(p.vy, p.vx), CELLS.streak, 1, this.rgb(p.color, '#ffe9a0'), a2); break; }
-        case 'star': this.put(p.x, p.y, z, p.size * 2.6, p.size * 2.6, p.rot, CELLS.star, 0.15, this.rgb(p.color, '#ffe45c'), a2); this.put(p.x, p.y, z, p.size * 5, p.size * 5, 0, CELLS.glow, 1, this.rgb('#ffcf4a'), a2 * 0.35); break;
-        case 'feather': case 'leaf': this.put(p.x, p.y, z, p.size * 2.4, p.size * (0.7 + 0.9 * Math.abs(Math.sin(p.rot * 1.7))), p.rot, CELLS.leaf, 0, this.rgb(p.color, '#7cc443'), a2); break;
-        case 'needle': this.put(p.x, p.y, z, p.size * 3.4, 0.16, Math.atan2(p.vy, p.vx), CELLS.streak, 0, this.rgb(p.color, '#8bc34a'), a2); break;
-        case 'drop': this.put(p.x, p.y, z, p.size * 2.2, p.size * 2.2, 0, CELLS.disc, 0, this.rgb(p.color, '#dff4ff'), a2 * 0.9); break;
-        case 'seed': this.put(p.x, p.y, z, p.size * 2.6, p.size * 2.6, p.rot * 0.3, CELLS.star, 0.3, this.rgb('#ffffff'), a2 * 0.8); break;
-        case 'bee': this.put(p.x, p.y, 0.5 + z * 0.3, p.size * 3 * (p.vx < 0 ? -1 : 1), p.size * 3, 0, CELLS.bee, 0, this.rgb('#ffffff'), Math.min(1, k * 3)); break;
-        case 'trailpuff': this.put(p.x, p.y, z * 0.2, p.size * 2.4, p.size * 2.4, 0, CELLS.glow, 0.5, this.rgb(p.color, '#ffffff'), Math.min(0.9, k * 1.5)); break;
-        case 'acornbit': this.rock(p.x, p.y, z, p.size * 1.6, p.rot, this.rgb('#c47a35')); break;
-        default: this.rock(p.x, p.y, z, (p.size || 0.1) * 1.9 * Math.min(1, k * 4), p.rot || 0, this.rgb(p.color, '#b09070'));
-      }
-    }
     // the 3D world's own
     for (let i = this.own.length - 1; i >= 0; i--) {
       const p = this.own[i];
@@ -169,7 +143,36 @@ export class Fx {
         const d = Math.exp(-2.8 * dt);
         p.vx *= d; p.vy *= d; p.vz *= d;
         const r = p.s * (1 + (1 - k) * p.grow) * 2;
-        this.put(p.x, p.y, p.z, r, r, p.cell + (1 - k), p.cell, 0, p.c, Math.min(0.75, k * 1.4) * Math.min(1, (p.max - p.life) * 8 + 0.2));
+        this.put(p.x, p.y, p.z, r, r, p.cell + (1 - k), p.cell, 0, p.c, Math.min(0.6, k * 1.1) * Math.min(1, (p.max - p.life) * 8 + 0.2));
+      }
+    }
+    for (const pass of [0, 1]) for (const p of parts) {
+      if ((p.type === 'smoke' || p.type === 'puff') !== !pass) continue; // fire and sparks over smoke
+      id = p._i ??= (this.count = (this.count || 0) + 1);
+      const age = p.max - p.life, k = p.life / p.max, z = (hash(id, 1) - 0.42) * (0.5 + age * 2.6);
+      const a2 = Math.min(1, k * 2.4);
+      switch (p.type) {
+        case 'ring': { const r = ((p.size || 0.3) + (1 - k) * (p.grow || 1) * 0.35) * 2.2; this.put(p.x, p.y, 0.4, r, r, 0, CELLS.ring, 0.6, this.rgb('#fff4d8'), k * 0.9); break; }
+        case 'flashball': { const r = p.size * 4.4; this.put(p.x, p.y, 0.5, r, r, 0, CELLS.glow, 1, this.rgb('#ffdf9a'), k); if (!p._lit) { p._lit = true; this.flash(p.x, p.y, p.size); } break; }
+        case 'fire': {
+          const r = p.size * (1 + (1 - k) * 1.5) * 2.1;
+          c.setHSL(0.015 + 0.085 * k * k, 1, 0.24 + 0.4 * k * k);
+          this.put(p.x, p.y, z * 0.7, r * 1.15, r * 1.15, id * 2.4 + age * 1.5, id % 8, 0.5 + 0.35 * k, c, Math.min(1, k * 1.8));
+          if (k > 0.45) this.put(p.x, p.y, z * 0.7, r * 1.9, r * 1.9, 0, CELLS.glow, 1, this.rgb('#ff8a2a'), (k - 0.45) * 0.7);
+          break;
+        }
+        case 'smoke': { const r = p.size * (1 + (1 - k) * (p.grow || 1) * 1.2) * 2.5; this.put(p.x, p.y, z, r, r, id * 1.7 + age * 0.5, id % 8, 0, c.copy(this.rgb(p.color, '#8a8280')).lerp(this.dust, 0.45 + 0.25 * (1 - k)), Math.min(1, k * 1.4) * Math.min(1, age * 5) * 0.62); break; }
+        case 'puff': { const r = p.size * (1 + (1 - k) * (p.grow || 1)) * 2.3; this.put(p.x, p.y, z, r, r, id * 1.7 + age * 0.6, id % 8, 0, this.rgb(p.color, '#e8dccc'), k * 0.85); break; }
+        case 'spark': { const v = Math.hypot(p.vx, p.vy); this.put(p.x, p.y, z, 0.35 + v * 0.05, 0.16, Math.atan2(p.vy, p.vx), CELLS.streak, 1, this.rgb(p.color, '#ffe9a0'), a2); break; }
+        case 'star': this.put(p.x, p.y, z, p.size * 2.6, p.size * 2.6, p.rot, CELLS.star, 0.15, this.rgb(p.color, '#ffe45c'), a2); this.put(p.x, p.y, z, p.size * 5, p.size * 5, 0, CELLS.glow, 1, this.rgb('#ffcf4a'), a2 * 0.35); break;
+        case 'feather': case 'leaf': this.put(p.x, p.y, z, p.size * 2.4, p.size * (0.7 + 0.9 * Math.abs(Math.sin(p.rot * 1.7))), p.rot, CELLS.leaf, 0, this.rgb(p.color, '#7cc443'), a2); break;
+        case 'needle': this.put(p.x, p.y, z, p.size * 3.4, 0.16, Math.atan2(p.vy, p.vx), CELLS.streak, 0, this.rgb(p.color, '#8bc34a'), a2); break;
+        case 'drop': this.put(p.x, p.y, z, p.size * 2.2, p.size * 2.2, 0, CELLS.disc, 0, this.rgb(p.color, '#dff4ff'), a2 * 0.9); break;
+        case 'seed': this.put(p.x, p.y, z, p.size * 2.6, p.size * 2.6, p.rot * 0.3, CELLS.star, 0.3, this.rgb('#ffffff'), a2 * 0.8); break;
+        case 'bee': this.put(p.x, p.y, 0.5 + z * 0.3, p.size * 3 * (p.vx < 0 ? -1 : 1), p.size * 3, 0, CELLS.bee, 0, this.rgb('#ffffff'), Math.min(1, k * 3)); break;
+        case 'trailpuff': this.put(p.x, p.y, z * 0.2, p.size * 2.4, p.size * 2.4, 0, CELLS.glow, 0.5, this.rgb(p.color, '#ffffff'), Math.min(0.9, k * 1.5)); break;
+        case 'acornbit': this.rock(p.x, p.y, z, p.size * 1.6, p.rot, this.rgb('#c47a35')); break;
+        default: this.rock(p.x, p.y, z, (p.size || 0.1) * 1.9 * Math.min(1, k * 4), p.rot || 0, this.rgb(p.color, '#b09070'));
       }
     }
     this._trails();

@@ -39,7 +39,7 @@ export default {
 
     // a slow phone: from the sharpest level, it must step down on its own
     await page.evaluate(() => { try { localStorage.removeItem('af.q'); } catch (e) { /* none */ } });
-    await page.goto(t.url + 'index.html');
+    await page.goto(t.url + 'index.html?look=2d');
     await page.waitForFunction(() => window.__af && window.planck, null, { timeout: 15000 });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

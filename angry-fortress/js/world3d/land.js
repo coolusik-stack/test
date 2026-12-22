@@ -8,6 +8,7 @@ import { col, mixc, clamp, smooth } from './style.js';
 import { WORLD } from '../terrain.js';
 
 const CZ = 0.5, Z0 = -7.5, NZ = 25; // depth layers: -7.5 … 4.5
+const EDGE = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7]; // a cell's edges, corner to corner
 const STRIP = 36; // cells across a strip (9 m)
 
 const wave = (x, y, z) => Math.sin(x * 1.31 + Math.sin(z * 1.73 + y * 0.9) * 1.3) * Math.sin(y * 1.17 + Math.sin(x * 0.83 - z * 0.7) * 1.2) * 0.7 + Math.sin(x * 2.9 + z * 2.3 + 1.7) * Math.sin(y * 3.1 - x * 1.1) * 0.3;
@@ -31,6 +32,7 @@ export class Land {
       this.front[i] = 2.7 + 0.5 * Math.sin(x * 0.31 + s) + 0.35 * Math.sin(x * 0.83 + s * 2);
       this.back[i] = 5.2 + 0.9 * Math.sin(x * 0.27 + s * 3) + 0.5 * Math.sin(x * 0.71 + s);
     }
+    this.grain = new Float32Array(t.f.length * NZ).fill(9); // the rock's roughness at each grid point, worked out once
     this.paintCols = this._paints();
     this.mat = this._material();
     this.strips = [];
@@ -100,11 +102,13 @@ export class Land {
   }
 
   // Inside (< 0) or outside the rock at grid column i, row j, depth z.
-  dens(i, j, z) {
+  dens(i, j, z, layer = -1) {
     const t = this.t, k = j * t.stride + i, f = this.F[k];
     const x = i * t.cell, y = j * t.cell, du = this.du[k];
     if (f > 1.4 && !this.cave[k]) return f;
-    const n = wave(x, y, z);
+    let n;
+    if (layer < 0) n = wave(x, y, z);
+    else if ((n = this.grain[k * NZ + layer]) > 8) n = this.grain[k * NZ + layer] = wave(x, y, z);
     const deep = smooth(du, 0.2, 1.6);
     const D = (z > 0 ? this.front[i] : this.back[i]) * (1 - 0.55 * smooth(du, 0.8, 9)) + n * 0.45 * deep;
     // the edge of the outline, roughened: gently where carts drive, freely elsewhere
@@ -129,23 +133,34 @@ export class Land {
     return null;
   }
 
+  // Returns true once the ground is up to date again after a change. A crater's strips are done one a
+  // frame (its burst covers the moment it takes); the first build does them all.
   update() {
     const t = this.t;
-    if (t.version === this.version) return false;
+    if (t.version !== this.version) {
+      const first = this.version < 0;
+      let dirty = this.strips;
+      // only the strips the new holes touch (everything after a rewind)
+      if (!first && t.opLog.length > this.ops) {
+        const news = t.opLog.slice(this.ops);
+        dirty = this.strips.filter((s) => news.some(([x, , r]) => (x + r) / 100 + 1.6 > s.i0 * t.cell && (x - r) / 100 - 1.6 < s.i1 * t.cell));
+        this.changed = news.map(([x, y, r]) => ({ x: x / 100, y: y / 100, r: r / 100 }));
+      } else this.changed = null;
+      this.version = t.version;
+      this.ops = t.opLog.length;
+      this._survey();
+      this.todo = [...new Set([...(this.todo || []), ...dirty])];
+      if (first || dirty.length > 3) { const t0 = performance.now(); while (this.todo.length) this._mesh(this.todo.pop()); this.buildMs = performance.now() - t0; return true; }
+      // nearest to the hole first
+      const c = this.changed[this.changed.length - 1];
+      this.todo.sort((p, q) => Math.abs((q.i0 + q.i1) * 0.125 - c.x) - Math.abs((p.i0 + p.i1) * 0.125 - c.x));
+      this.fresh = true;
+    }
+    if (!this.todo?.length) return false;
     const t0 = performance.now();
-    let dirty = this.strips;
-    // only the strips the new holes touch (everything after a rewind)
-    if (this.version >= 0 && t.opLog.length > this.ops) {
-      const news = t.opLog.slice(this.ops);
-      dirty = this.strips.filter((s) => news.some(([x, , r]) => (x + r) / 100 + 1.6 > s.i0 * t.cell && (x - r) / 100 - 1.6 < s.i1 * t.cell));
-      this.changed = news.map(([x, y, r]) => ({ x: x / 100, y: y / 100, r: r / 100 }));
-    } else this.changed = null;
-    this.version = t.version;
-    this.ops = t.opLog.length;
-    this._survey();
-    for (const s of dirty) this._mesh(s);
+    this._mesh(this.todo.pop());
     this.buildMs = performance.now() - t0;
-    return true;
+    return !this.todo.length;
   }
 
   _mesh(s) {
@@ -167,10 +182,20 @@ export class Land {
         need[j * W + i] = need[j * W + i + 1] = need[(j + 1) * W + i] = need[(j + 1) * W + i + 1] = 1;
       }
     }
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (need[j * W + i]) for (let k = 0; k < NZ; k++) D[(j * W + i) * NZ + k] = k === 0 || k === NZ - 1 ? 1 : this.dens(i + a, j, Z0 + k * CZ);
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        if (!need[j * W + i]) continue;
+        const kk = j * stride + i + a, n = (j * W + i) * NZ, f = F[kk], shrink = 1 - 0.55 * smooth(this.du[kk], 0.8, 9), cave = this.cave[kk];
+        const zf = this.front[i + a] * shrink, zb = this.back[i + a] * shrink;
+        for (let k = 0; k < NZ; k++) {
+          const z = Z0 + k * CZ, d = z > 0 ? z - zf : -z - zb;
+          // well inside or well outside needs no detail (most of the grid)
+          D[n + k] = k === 0 || k === NZ - 1 || (d > 0.6 && !cave) ? 1 : f < -1.35 && d < -1.7 && !cave ? -1 : this.dens(i + a, j, z, k);
+        }
+      }
+    }
     const pos = [], nor = [], aux = [], pnt = [], idx = [];
-    const pc = new THREE.Color(), cr = t.craters;
-    const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const pc = new THREE.Color(), cr = t.craters.filter((h) => h.x + h.r + 1 > a * cell && h.x - h.r - 1 < s.i1 * cell);
     const c = new Float32Array(8);
     const scar = t.scar;
     for (let q = 0; q < active.length; q += 2) {
@@ -183,7 +208,8 @@ export class Land {
         for (let e = 0; e < 8; e++) if (c[e] < 0) m |= 1 << e;
         if (m === 0 || m === 255) { V[n0 + k] = -1; continue; }
         let x = 0, y = 0, z = 0, n = 0;
-        for (const [p, r] of E) {
+        for (let e = 0; e < 24; e += 2) {
+          const p = EDGE[e], r = EDGE[e + 1];
           if (((m >> p) & 1) === ((m >> r) & 1)) continue;
           const u = c[p] / (c[p] - c[r]);
           x += (p & 1) + ((r & 1) - (p & 1)) * u;

@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), A = V(), B = V(), C = V(), M = new THREE.Matrix4();
 
 // One squirrel: play(name) crossfades to a move; aim/gaze steer bones on top of it.
-class Squirrel {
+export class Squirrel {
   constructor(who, team, hat, { shadows = true } = {}) {
     const src = lib.folk[who] || lib.folk.tori;
     this.root = clone(src.scene);
@@ -140,6 +140,29 @@ class Squirrel {
 }
 
 // ---------------------------------------------------------------- captains
+// The tub cart in its paint, with the big sling on its nose: { wheels, sling }.
+export function cartOf(id, into) {
+  const paint = PAINT[id] || PAINT.wood, gold = id === 'gold';
+  const part = (geo, color, k) => {
+    const mat = color ? (lib.mat['cart' + color + k] ||= Object.assign(lib.mat.cart.clone(), { color: new THREE.Color(color), metalness: gold ? 0.3 : 0, roughness: gold ? 0.38 : 0.8 })) : lib.mat.cart;
+    const m = new THREE.Mesh(lib.geo[geo], mat);
+    m.castShadow = m.receiveShadow = true;
+    into.add(m);
+    return m;
+  };
+  part('cart_tub', paint[0], gold);
+  part('cart_rim', paint[1], gold);
+  part('cart_base');
+  if (id === 'berry') part('cart_berries');
+  const wheels = [];
+  for (const [x, z] of [[-0.44, 0.52], [0.42, 0.52], [-0.44, -0.52], [0.42, -0.52]]) {
+    const w = part('cart_wheel');
+    w.position.set(x, -0.47, z);
+    wheels.push(w);
+  }
+  return { wheels, sling: part('sling') };
+}
+
 class Captain {
   constructor(p, folk) {
     this.p = p;
@@ -149,25 +172,7 @@ class Captain {
     this.root = new THREE.Group();
     this.tilt = new THREE.Group();
     this.root.add(this.tilt);
-    const paint = PAINT[p.look?.cart] || PAINT.wood, gold = p.look?.cart === 'gold';
-    const part = (geo, color, k) => {
-      const mat = color ? (lib.mat['cart' + color + k] ||= Object.assign(lib.mat.cart.clone(), { color: new THREE.Color(color), metalness: gold ? 0.3 : 0, roughness: gold ? 0.38 : 0.8 })) : lib.mat.cart;
-      const m = new THREE.Mesh(lib.geo[geo], mat);
-      m.castShadow = m.receiveShadow = true;
-      this.tilt.add(m);
-      return m;
-    };
-    part('cart_tub', paint[0], gold);
-    part('cart_rim', paint[1], gold);
-    part('cart_base');
-    if (p.look?.cart === 'berry') part('cart_berries');
-    this.wheels = [];
-    for (const [x, z] of [[-0.44, 0.52], [0.42, 0.52], [-0.44, -0.52], [0.42, -0.52]]) {
-      const w = part('cart_wheel');
-      w.position.set(x, -0.47, z);
-      this.wheels.push(w);
-    }
-    this.sling = part('sling');
+    Object.assign(this, cartOf(p.look?.cart, this.tilt));
     this.s = new Squirrel(who, p.team ? 1 : 0, p.look?.hat || 'acorn');
     this.s.root.position.set(-0.1, -0.1, 0);
     this.s.root.scale.setScalar(0.95);
