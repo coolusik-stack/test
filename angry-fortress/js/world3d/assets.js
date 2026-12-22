@@ -29,6 +29,40 @@ function unpack(mesh) {
   return g;
 }
 
+// Pictures inside a model are decoded straight from memory: no temporary addresses, which a strict
+// host may refuse to load.
+function picturesFromMemory(parser) {
+  parser.loadImageSource = (i) => (parser.pictures ||= {})[i] ||= (async () => {
+    const def = parser.json.images[i], bytes = await parser.getDependency('bufferView', def.bufferView);
+    let img;
+    try { img = await createImageBitmap(new Blob([bytes], { type: def.mimeType }), { colorSpaceConversion: 'none' }); } catch (e) {
+      img = new Image();
+      img.src = `data:${def.mimeType};base64,${btoa(Array.from(new Uint8Array(bytes), (c) => String.fromCharCode(c)).join(''))}`;
+      await img.decode();
+    }
+    const t = new THREE.Texture(img);
+    t.needsUpdate = true;
+    return t;
+  })();
+  return { name: 'pictures_from_memory' };
+}
+
+// A model file, or where the host won't serve one (some share links pass only scripts and pictures),
+// the same bytes from a script beside it (scripts/pack-models.mjs).
+async function model(gl, name) {
+  let bytes = null;
+  try {
+    const r = await fetch(`${BASE}${name}.glb`);
+    if (r.ok) bytes = await r.arrayBuffer();
+    if (bytes && new DataView(bytes).getUint32(0, true) !== 0x46546c67) bytes = null; // some page instead of the file
+  } catch (e) { /* refused */ }
+  if (!bytes) {
+    const text = (await import(`${BASE}${name}.glb.js`)).default;
+    bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+  }
+  return gl.parseAsync(bytes, BASE);
+}
+
 export function loadAssets(onProgress) {
   if (loading) return loading;
   stylise();
@@ -36,10 +70,9 @@ export function loadAssets(onProgress) {
   let done = 0;
   const tick = (v) => { onProgress?.(++done / total); return v; };
   const gl = new GLTFLoader();
-  // decode pictures through <img> (works under a strict content policy, where fetch(blob:) may not)
-  gl.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img_textures' }; });
+  gl.register(picturesFromMemory);
   const kit = async (k) => {
-    const s = await gl.loadAsync(`${BASE}${k}.glb`);
+    const s = await model(gl, k);
     s.scene.updateMatrixWorld(true);
     s.scene.traverse((o) => {
       if (!o.isMesh) return;
@@ -55,7 +88,7 @@ export function loadAssets(onProgress) {
     tick();
   };
   const folk = async (w) => {
-    const s = await gl.loadAsync(`${BASE}${w}.glb`);
+    const s = await model(gl, w);
     s.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
