@@ -171,9 +171,10 @@ export class World3D {
 
   // Run a 2D drawing made for the side view as if the world point (x, y) were where the 3D camera
   // sees it, at a size that stays readable.
-  pin(ctx, dpr, x, y, lo, hi, draw) {
+  pin(ctx, dpr, x, y, lo, hi, draw, edge = 0) {
     const p = this.toScreen(x, y), cam = this.g.cam, z = clamp(p.ppm, lo, hi), was = cam.zoom;
     if (p.behind) return;
+    if (edge && p.x > 0 && p.x < this.vw) p.x = clamp(p.x, edge, this.vw - edge); // keep it whole at the sides
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (p.x - x * z), dpr * (p.y + y * z));
     cam.zoom = z;
     try { draw(p); } finally { cam.zoom = was; }
@@ -184,10 +185,10 @@ export class World3D {
     for (const p of g.players) {
       if (p.dead) continue;
       const q = p.body.getPosition();
-      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p));
+      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40);
     }
     const a = g.aim, cur = g.players[g.turn];
-    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur)); }
+    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58); }
     for (const m of g.emotes) { const q = g.players[m.p].body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3, 24, 46, () => g._drawEmote(ctx, m)); }
     for (const pair of g.crew.squad) for (const m of pair) if (m.bubble) this.pin(ctx, dpr, m.x + m.ox, -(m.y + m.oy), 24, 46, () => g.crew.drawBubbles(ctx, g.cam.zoom, m));
     // floating numbers
