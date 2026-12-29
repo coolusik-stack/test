@@ -15,6 +15,7 @@ const GOALS = {
   shots6: { text: '6번 안에 쏴서 이기기', test: (r, me) => me.shots <= 6 },
   shots8: { text: '8번 안에 쏴서 이기기', test: (r, me) => me.shots <= 8 },
   hits4: { text: '4번 이상 명중시키고 이기기', test: (r, me) => me.hits >= 4 },
+  hits3: { text: '세 번 이상 명중시키고 이기기', test: (r, me) => me.hits >= 3 },
   drop: { text: '상대를 한 층 아래로 떨어뜨리고 이기기', test: (r, me, foe) => (foe.drops || 0) > 0 },
 };
 
@@ -25,26 +26,26 @@ export const STAGES = [
   { id: 'spring-2', season: 'spring', theme: 'blossom', foe: '꽃잎 줍는 솔방', difficulty: 'easy', wind: 'normal', goal: 'acorn', look: { who: 'dart', hat: 'leaf' } },
   { id: 'spring-islet', season: 'spring', theme: 'islet', foe: '외딴 꽃섬 지킴이', difficulty: 'normal', wind: 'normal', goal: 'shots6', look: { who: 'tori', hat: 'leaf' } },
   { id: 'spring-paddy', season: 'spring', theme: 'paddy', foe: '다랑이 논 물꼬지기', difficulty: 'normal', wind: 'off', goal: 'drop', look: { who: 'tori', hat: 'straw' } },
-  { id: 'spring-shrooms', season: 'spring', theme: 'shrooms', foe: '왕버섯 숲 버섯돌이', difficulty: 'normal', wind: 'normal', goal: 'hits4', look: { hat: 'mushroom', cart: 'red' } },
-  { id: 'spring-3', season: 'spring', theme: 'mole', foe: '두더지 굴 수문장 솔이', difficulty: 'normal', wind: 'normal', goal: 'fall', look: { hat: 'leaf', cart: 'red' } },
-  { id: 'summer-1', season: 'summer', theme: 'sunflower', foe: '해바라기 비탈 뜀박이', difficulty: 'normal', wind: 'off', goal: 'shots8', look: { who: 'dart', hat: 'straw' } },
+  { id: 'spring-shrooms', rule: 'burrs', season: 'spring', theme: 'shrooms', foe: '왕버섯 숲 버섯돌이', difficulty: 'normal', wind: 'normal', goal: 'hits4', look: { hat: 'mushroom', cart: 'red' } },
+  { id: 'spring-3', rule: 'burrow', season: 'spring', theme: 'mole', foe: '두더지 굴 수문장 솔이', difficulty: 'normal', wind: 'normal', goal: 'fall', look: { hat: 'leaf', cart: 'red' } },
+  { id: 'summer-1', rule: 'restless', season: 'summer', theme: 'sunflower', foe: '해바라기 비탈 뜀박이', difficulty: 'normal', wind: 'off', goal: 'shots8', look: { who: 'dart', hat: 'straw' } },
   { id: 'summer-2', season: 'summer', theme: 'night', foe: '반딧불 징검다리 길잡이', difficulty: 'normal', wind: 'normal', goal: 'hp80', look: { who: 'tori', hat: 'mushroom', cart: 'sky' } },
   { id: 'summer-pillars', season: 'summer', theme: 'pillars', foe: '돌기둥 저격수', difficulty: 'normal', wind: 'normal', goal: 'hits4', look: { who: 'dart', hat: 'straw', cart: 'sky' } },
   { id: 'summer-tiers', season: 'summer', theme: 'tiers', foe: '층층 구름섬 섬지기', difficulty: 'normal', wind: 'normal', goal: 'drop', look: { hat: 'leaf', cart: 'sky' } },
   { id: 'summer-decks', season: 'summer', theme: 'decks', foe: '삼층 다리 다리지기', difficulty: 'normal', wind: 'off', goal: 'shots8', look: { who: 'dart', hat: 'straw', cart: 'red' } },
-  { id: 'summer-3', season: 'summer', theme: 'arch', foe: '하늘다리 대장 무지개솔', difficulty: 'normal', wind: 'strong', goal: 'fall', look: { who: 'tori', hat: 'straw', cart: 'red', trail: 'leaf' } },
+  { id: 'summer-3', rule: 'whirl', season: 'summer', theme: 'arch', foe: '하늘다리 대장 무지개솔', difficulty: 'normal', wind: 'strong', goal: 'fall', look: { who: 'tori', hat: 'straw', cart: 'red', trail: 'leaf' } },
   { id: 'autumn-1', season: 'autumn', theme: 'maple', foe: '흙다리 지킴이', difficulty: 'normal', wind: 'normal', goal: 'acorn', look: { hat: 'acorn', cart: 'red' } },
   { id: 'autumn-2', season: 'autumn', theme: 'ginkgo', foe: '은행 참호 명사수', difficulty: 'hard', wind: 'off', goal: 'hits4', look: { who: 'dart', hat: 'mushroom', cart: 'leaf' } },
   { id: 'autumn-overhang', season: 'autumn', theme: 'overhang', foe: '벼랑 처마 망꾼', difficulty: 'hard', wind: 'normal', goal: 'drop', look: { hat: 'pinecone', cart: 'leaf' } },
   { id: 'autumn-cliffs', season: 'autumn', theme: 'cliffs', foe: '벼랑 선반 바위타기', difficulty: 'hard', wind: 'normal', goal: 'drop', look: { who: 'dart', hat: 'acorn', cart: 'leaf' } },
-  { id: 'autumn-well', season: 'autumn', theme: 'well', foe: '낙엽 우물 두레박', difficulty: 'hard', wind: 'off', goal: 'acorn', look: { hat: 'pinecone', trail: 'leaf' } },
-  { id: 'autumn-3', season: 'autumn', theme: 'pine', foe: '소나무 절벽 대장 솔바람', difficulty: 'hard', wind: 'normal', goal: 'fall', look: { who: 'tori', hat: 'pinecone', cart: 'leaf', trail: 'leaf' } },
+  { id: 'autumn-well', rule: 'five', season: 'autumn', theme: 'well', foe: '낙엽 우물 두레박', difficulty: 'normal', wind: 'off', goal: 'hits3', look: { hat: 'pinecone', trail: 'leaf' } },
+  { id: 'autumn-3', rule: 'hail', season: 'autumn', theme: 'pine', foe: '소나무 절벽 대장 솔바람', difficulty: 'hard', wind: 'normal', goal: 'fall', look: { who: 'tori', hat: 'pinecone', cart: 'leaf', trail: 'leaf' } },
   { id: 'winter-1', season: 'winter', theme: 'snowcliff', foe: '살얼음 썰매꾼', difficulty: 'hard', wind: 'normal', goal: 'shots8', look: { who: 'dart', hat: 'pinecone', cart: 'sky' } },
-  { id: 'winter-2', season: 'winter', theme: 'igloo', foe: '이글루 파수꾼', difficulty: 'hard', wind: 'normal', goal: 'hp80', look: { hat: 'mushroom', cart: 'sky', trail: 'star' } },
+  { id: 'winter-2', rule: 'kkangs', season: 'winter', theme: 'igloo', foe: '이글루 파수꾼', difficulty: 'hard', wind: 'normal', goal: 'hp80', look: { hat: 'mushroom', cart: 'sky', trail: 'star' } },
   { id: 'winter-icecave', season: 'winter', theme: 'icecave', foe: '고드름 동굴지기', difficulty: 'hard', wind: 'off', goal: 'acorn', look: { who: 'dart', hat: 'mushroom', cart: 'sky', trail: 'star' } },
   { id: 'winter-pavilion', season: 'winter', theme: 'pavilion', foe: '얼음 누각 문지기', difficulty: 'hard', wind: 'normal', goal: 'drop', look: { who: 'tori', hat: 'mushroom', cart: 'sky' } },
   { id: 'winter-crevasse', season: 'winter', theme: 'crevasse', foe: '빙하 틈새 얼음꾼', difficulty: 'hard', wind: 'strong', goal: 'fall', look: { who: 'dart', hat: 'pinecone', cart: 'sky', trail: 'star' } },
-  { id: 'winter-3', season: 'winter', theme: 'aurora', foe: '솔숲단 큰대장 솔왕', difficulty: 'hard', wind: 'strong', goal: 'fall', look: { hat: 'crown', cart: 'gold', trail: 'star' }, boss: true },
+  { id: 'winter-3', rule: 'crown', season: 'winter', theme: 'aurora', foe: '솔숲단 큰대장 솔왕', difficulty: 'hard', wind: 'strong', goal: 'fall', look: { hat: 'crown', cart: 'gold', trail: 'star' }, boss: true },
 ];
 export const MAX_STARS = STAGES.length * 3;
 export const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
@@ -108,7 +109,7 @@ export function isOpen(prog, i) {
 
 // The battle options for a stage (main.js adds the player's own look).
 export function battleOpts(s) {
-  return { mode: 'cpu', difficulty: s.difficulty, theme: s.theme, wind: s.wind, timer: 0, guide: true, firstTurn: 0, flip: !!s.flip, campaign: s.id, foe: s.foe };
+  return { mode: 'cpu', difficulty: s.difficulty, theme: s.theme, wind: s.wind, timer: 0, guide: true, firstTurn: 0, flip: !!s.flip, campaign: s.id, foe: s.foe, rule: s.rule };
 }
 
 // Which of the stage's goals this result met (only a win earns any), and the stars it adds.

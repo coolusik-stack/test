@@ -103,7 +103,7 @@ export class Sky {
     g.setAttribute('ip', new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
     g.setAttribute('ic', new THREE.InstancedBufferAttribute(new Float32Array(b), 4));
     g.instanceCount = n;
-    this.cloudU = { t: { value: lib.tex.clouds }, uTime: windU.uTime, sea: { value: WORLD.SEA }, top: { value: col(ab.cloud) }, bot: { value: mixc(ab.shade, ab.deep, 0.25) }, fogc: { value: this.fog }, mid: { value: WORLD.W / 2 } };
+    this.cloudU = { t: { value: lib.tex.clouds }, uTime: windU.uTime, sea: { value: WORLD.SEA }, top: { value: mixc(ab.cloud, ab.shade, 0.22) }, bot: { value: mixc(ab.shade, ab.deep, 0.6) }, fogc: { value: this.fog }, mid: { value: WORLD.W / 2 } };
     const m = new THREE.ShaderMaterial({
       uniforms: this.cloudU, transparent: true, depthWrite: false,
       vertexShader: `attribute vec4 ip, ic; uniform float uTime, sea, mid; varying vec2 vu; varying float vd, vy;
@@ -121,7 +121,7 @@ export class Sky {
         void main() {
           vec4 c = texture2D( t, vu );
           float l = dot( c.rgb, vec3( 0.333 ) );
-          vec3 k = mix( bot, top, smoothstep( 0.55, 1.0, l ) );
+          vec3 k = mix( bot, top, smoothstep( 0.5, 1.0, l ) * mix( 0.45, 1.0, smoothstep( 0.1, 0.75, vy ) ) );
           k = mix( k, fogc, smoothstep( 40.0, 150.0, vd ) * 0.75 );
           float a = c.a * smoothstep( 0.02, 0.34, vy ) * smoothstep( 4.0, 13.0, vd ) * mix( 1.0, 0.72, smoothstep( 40.0, 150.0, vd ) );
           gl_FragColor = vec4( k, a );

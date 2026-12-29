@@ -41,6 +41,8 @@ export class ForestEvents {
 
   // The event that is on during turn `n` (null when none).
   kindFor(n) {
+    const R = this.g.rule;
+    if (R && R.event) return R.event(this.g, n);
     if (n < EVENT_FIRST || this.g.opts.calm) return null; // the tutorial keeps the forest quiet
     const k = Math.floor((n - EVENT_FIRST) / EVENT_EVERY);
     const off = (n - EVENT_FIRST) % EVENT_EVERY;
@@ -48,6 +50,7 @@ export class ForestEvents {
   }
 
   starts(n) {
+    if (this.g.rule && this.g.rule.event) return !!this.kindFor(n) && !this.kindFor(n - 1);
     return n >= EVENT_FIRST && (n - EVENT_FIRST) % EVENT_EVERY === 0;
   }
 
@@ -55,7 +58,7 @@ export class ForestEvents {
   info(n) {
     const now = this.kindFor(n);
     const next = !now && this.kindFor(n + 1) ? this.kindFor(n + 1) : null;
-    const left = now ? EVENT_LEN - ((n - EVENT_FIRST) % EVENT_EVERY) : 0;
+    const left = now && this.g.rule && this.g.rule.event ? 1 : now ? EVENT_LEN - ((n - EVENT_FIRST) % EVENT_EVERY) : 0;
     return { now, next, left, starting: !!now && this.starts(n), name: EVENT_INFO[now || next]?.name, desc: EVENT_INFO[now || next]?.desc };
   }
 
@@ -87,7 +90,7 @@ export class ForestEvents {
     const W = WORLD.W;
     this.rainQueue = [];
     for (let i = 0; i < 8; i++) {
-      this.rainQueue.push({ t: 24 + i * 15 + Math.floor(g.lrng() * 10), x: lerp(5, W - 5, g.lrng()) });
+      this.rainQueue.push({ t: 24 + i * 15 + Math.floor(g.lrng() * 10), x: g.rule && g.rule.rainAt && i < 6 ? g.rule.rainAt(g) + (g.lrng() - 0.5) * 9 : lerp(5, W - 5, g.lrng()) });
     }
     g.fx.text(W / 2, 24, '도토리 비!', '#ffe45c', 1.0, { life: 1.4 });
   }

@@ -94,11 +94,27 @@ export class Director {
     return null;
   }
 
+  // someone standing at `share` of the picture's width, `tall` of its height, with room beside them for
+  // words: the title, a foe's entrance, the winner by the result
+  beside(q, z, share, tall, yaw, pitch, vw, vh, up = 1.1) {
+    const fov = 30, H = 2.7 / tall, dist = H / 2 / Math.tan((fov * RAD) / 2), off = (0.5 - share) * H * (vw / vh);
+    return { px: q.x + off * Math.cos(yaw) + z * Math.sin(yaw), py: q.y + up + H * 0.08, dist: dist + z, yaw, pitch, fov };
+  }
+
   shot(vw, vh) {
     const g = this.g, p = g.players[g.turn], q = g.players[1 - g.turn], wide = vw / vh;
     const at = (w) => w.body.getPosition();
     const portrait = clamp((1.9 - wide) / 1.4, 0, 1); // 0 on a phone held sideways, 1 upright
     const fov = 34 + 14 * portrait;
+    if (g.opts.pose) {
+      const a = at(g.players[0]), up = vw < vh;
+      return { ...this.beside(a, 0, up ? 0.5 : 0.25, up ? 0.24 : 0.48, 0.42 + 0.06 * Math.sin(g.time * 0.3), 0.09, vw, vh, up ? -0.95 : 1.08), t: 0.01 };
+    }
+    // --- a campaign foe steps on stage
+    if (g.state === 'intro' && g.opts.campaign && g.stateT < 2.9) {
+      const q1 = g.players[1], a = at(q1), up = vw < vh;
+      return { ...this.beside(a, 0, up ? 0.5 : 0.7, (up ? 0.26 : 0.5) + 0.04 * g.stateT, 0.38 - 0.05 * g.stateT, 0.1, vw, vh, 1.0), t: g.stateT < 0.1 ? 0.001 : 0.3 };
+    }
     // --- the end
     const F = g.finale;
     if (F && !F.fell && F.t < 1.9) {
@@ -111,6 +127,7 @@ export class Director {
       if (w) {
         const a = at(w), f = w.facing || 1;
         if (F && !this.cut) { this.cut = true; this.s = null; } // a cut, not a swing across the map
+        if (g.overSent) { const up = vw < vh; return { ...this.beside(a, 0, up ? 0.5 : 0.25, up ? 0.22 : 0.46, -f * 0.4 + 0.06 * Math.sin(g.time * 0.4), 0.08, vw, vh, up ? -2.2 : 0.8), t: 0.7 }; }
         return { ...this.fit([[a.x - 1.9, a.y - 1], [a.x + 1.9, a.y - 1], [a.x - 1, a.y + 2.8], [a.x + 1, a.y + 2.8]], -f * (0.5 + 0.12 * Math.sin(g.time * 0.35)), 0.12, fov, vw, vh, { tight: true, min: 6 }), t: 1.1 };
       }
     }

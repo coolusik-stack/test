@@ -35,7 +35,8 @@ export function planShot(game, me, difficulty) {
     plan = { ...plan, type: 'burr', abilityAt: null };
   }
   // less skilled CPUs don't always use specials
-  if (plan.type !== 'acorn' && Math.random() > prof.special) plan = { ...plan, type: 'acorn', abilityAt: null };
+  if (!(me.ammo[plan.type] > 0)) plan = { ...plan, type: Object.keys(me.ammo).find((k) => me.ammo[k] > 0) || 'acorn', abilityAt: null };
+  if (plan.type !== 'acorn' && me.ammo.acorn > 0 && Math.random() > prof.special) plan = { ...plan, type: 'acorn', abilityAt: null };
 
   // human-like error that shrinks as the CPU "learns" the range; a lookout steadies the hand
   let learn = Math.max(prof.learn, 1.35 - 0.15 * me.stats.shots);
@@ -206,7 +207,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
     return v;
   };
 
-  const types = ['acorn'];
+  const types = me.ammo.acorn > 0 ? ['acorn'] : [];
   for (const t of ['burr', 'walnut', 'peanut', 'pinenut']) if (me.ammo[t] > 0) types.push(t);
 
   let best = null;
@@ -473,6 +474,12 @@ export function* planMove(game, me, difficulty) {
     return v;
   };
   for (const c of cands) c.q = quick(c) + (c.dist ? (Math.random() - 0.5) * prof.noise : 0);
+
+  // a captain who can't keep still: anywhere safe a good drive away
+  if (game.rule && game.rule.restless) {
+    const far = cands.filter((c) => c.dir && !c.pad && c.dist > 2.5 && c.q > -12);
+    if (far.length) { const c = far[Math.floor(Math.random() * far.length)]; return { x: c.x, dir: c.dir, pad: false }; }
+  }
 
   // 3. the most promising few get a proper look: what could the CPU hit from there?
   const stay = cands[0];

@@ -10,11 +10,20 @@ export default {
     const game = (fn, arg) => page.evaluate(fn, arg);
     await page.click('#btn-solo');
     await page.waitForSelector('#campaign:not([hidden])');
-    const tiles = await page.$$eval('#camp-grid .stage', (bs) => bs.map((b) => ({ id: b.dataset.stage, open: !b.disabled })));
-    t.check(tiles.length === 24, `expected 24 stages, saw ${tiles.length}`);
+    // one season at a time, picked with the tabs at the top; the season you are in opens first
+    const tabs = await page.$$eval('#camp-tabs button', (bs) => bs.map((b) => b.textContent.replace(/[^가-힣]/g, '')));
+    t.check(tabs.length === 4 && tabs.every((n, i) => n.startsWith(['봄', '여름', '가을', '겨울'][i])), `the season tabs should be the four seasons, saw ${tabs.join()}`);
+    t.check(await page.$eval('#camp-tabs button', (b) => b.classList.contains('on')), 'spring should be showing at the start');
+    const tiles = [];
+    for (let i = 0; i < 4; i++) {
+      await page.click(`#camp-tabs button:nth-child(${i + 1})`);
+      const row = await page.$$eval('#camp-grid .stage', (bs) => bs.map((b) => ({ id: b.dataset.stage, open: !b.disabled })));
+      t.check(row.length === 6, `season ${i + 1}: expected 6 stages, saw ${row.length}`);
+      tiles.push(...row);
+    }
+    await page.click('#camp-tabs button:nth-child(1)');
+    t.check(new Set(tiles.map((s) => s.id)).size === 24, `expected 24 stages, saw ${tiles.length}`);
     t.check(tiles[0].open && !tiles[1].open, 'only the first stage should be open at the start');
-    const rows = await page.$$eval('#camp-grid .camp-row', (rs) => rs.map((r) => r.querySelector('.camp-map').textContent));
-    t.check(rows.join() === '봄,여름,가을,겨울', `the stage rows should be the four seasons, saw ${rows.join()}`);
     const themes = await game(async () => (await import('./js/campaign.js')).STAGES.map((s) => s.theme));
     t.check(new Set(themes).size === 24, `every stage should have its own map: ${themes.join()}`);
     // every season has its two 층층 maps in the middle, and the boss is still last

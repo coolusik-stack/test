@@ -62,7 +62,7 @@ export const windU = { uTime: { value: 0 }, uWind: { value: 0.3 } };
 
 export function foliage(map, cell, dark, light, { sway = 0.06, grass = false, rough = 0.9 } = {}) {
   const [cx, cy] = CELL[cell];
-  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, alphaToCoverage: !grass, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: true });
   m.userData = { uDark: { value: dark }, uLight: { value: light }, uShake: { value: 0 }, uFade: { value: 1 } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, windU, m.userData);

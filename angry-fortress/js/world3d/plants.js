@@ -91,7 +91,8 @@ export class Plants {
     const flowers = st.flowers || ['#ffffff', '#ffd24d'], shroomC = st.mushrooms || ['#e5452f'], leaves = st.leaves || ['#e0662a'];
     const taken = [...g.forest.homes.map((h) => [h.x, 2.6]), ...g.forest.trees.map((q) => [q.x, 0.8])];
     const free = (x) => taken.every(([a, r]) => Math.abs(a - x) > r);
-    const paint = new THREE.Color();
+    const paint = new THREE.Color(), sd = (g.seed % 97) * 0.13;
+    const kinds = this.winter ? ['bush', 'rock', 'bush', 'rock'] : { summer: ['bush', 'sun', 'rock', 'fern'], autumn: ['bush', 'shroom', 'rock', 'bush'], spring: ['bush', 'shroom', 'fern', 'rock'] }[g.theme.season] || ['bush', 'rock', 'fern', 'shroom'];
     // ---- on top
     const gap = this.low ? 0.6 : 0.4;
     land.eachTop(gap, (x, y, u, s) => {
@@ -133,7 +134,16 @@ export class Plants {
       else if (a < 0.17 && free(x)) lay(['rock1', 'rock2', 'rock3'][Math.floor(hash(s, 34) * 3)], spot(0.3 + 0.7 * hash(s, 31), false), 0.7 + hash(s, 33) * 0.9, stone, -0.1);
       if (this.winter && a > 0.6 && a < 0.8) lay('snow', spot(hash(s, 31), a < 0.7), [0.7 + hash(s, 33) * 0.8, 1, 0.8], null, 0.02);
       // big round bushes along the back edge close the picture off
-      if (hash(s, 35) < 0.3 && free(x) && u > 0.8) { const z = -zb + 0.5 + hash(s, 36) * 0.8; lay('bush', z, 1.5 + hash(s, 37) * 0.9, null, 0.15); }
+      // in clumps with open sky between, each clump of its own kind
+      const wv = Math.sin(x * 0.42 + sd) + 0.6 * Math.sin(x * 1.05 + sd * 1.7);
+      if (wv > 0.12 && hash(s, 35) < 0.42 && free(x) && u > 0.8) {
+        const z = -zb + 0.5 + hash(s, 36) * 0.8, k = kinds[Math.floor((x * 0.42 + sd) / 6.283 + 40) % kinds.length], b = 0.85 + 0.3 * hash(s, 37);
+        if (k === 'bush') lay('bush', z, (1.5 + hash(s, 38) * 0.9) * b, null, 0.15);
+        else if (k === 'rock') { lay(['rock1', 'rock2', 'rock3'][Math.floor(hash(s, 39) * 3)], z, (1.6 + hash(s, 38) * 1.4) * b, stone, -0.05); if (hash(s, 41) < 0.6) lay(this.winter ? 'snow' : 'fern', z + 0.9, 1.2, null); }
+        else if (k === 'fern') { lay('fern', z, 1.9 * b); lay('fern', z + 0.7, 1.4 * b); }
+        else if (k === 'shroom') { lay(S.glowshroom && g.theme.night ? 'glowshroom' : 'shroom', z + 0.9, (2.1 + hash(s, 38) * 1.3) * b, c.copy(col(shroomC[Math.floor(hash(s, 42) * shroomC.length)]))); lay('fern', z + 0.6, 1.2 * b); }
+        else { lay('sunflower', z, 1.25 * b); lay('bush', z - 0.3, 1.1 * b, null, 0.1); }
+      }
     });
     // ---- boulders in the rock face
     const F = t.f;

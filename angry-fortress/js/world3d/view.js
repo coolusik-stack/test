@@ -20,6 +20,7 @@ import { WORLD } from '../terrain.js';
 
 export { loadAssets, Studio };
 
+let owner = null; // the world now on the shared canvas
 let gl = null; // one renderer for the whole session (phones allow only a few)
 
 function renderer() {
@@ -53,6 +54,7 @@ export class World3D {
   constructor(game, low = false) {
     this.g = game;
     this.free = true;
+    owner = this;
     this.low = low;
     const { r, canvas } = renderer();
     this.r = r;
@@ -184,7 +186,7 @@ export class World3D {
   overlay(ctx, dpr, vw, vh) {
     const g = this.g;
     for (const p of g.players) {
-      if (p.dead || g.finale) continue;
+      if (p.dead || g.finale || g.over || (g.state === 'intro' && g.opts.campaign)) continue;
       const q = p.body.getPosition();
       this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40, p.z);
     }
@@ -229,6 +231,7 @@ export class World3D {
     for (const k of ['folk', 'blocks', 'nuts', 'trees', 'props', 'plants', 'sky', 'fx', 'land']) this[k].dispose();
     this.sun.shadow.map?.dispose();
     this.r.renderLists.dispose();
+    if (owner !== this) return; // a newer match has the canvas by now
     this.canvas.style.visibility = 'hidden';
     this.canvas.remove();
   }

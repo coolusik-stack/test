@@ -1130,19 +1130,19 @@ export const MAPS = {
     forts: [{ back: 3.2, facing: 1 }, { back: 69.0, facing: -1 }],
     ops: [
       // the roof: its top flat at 21.6, its underside 18.2 at the mouths rising to 20.3 (1.3 m thick)
-      ...slab(18.0, 57.0, () => 21.6, (x) => 3.4 - (3.4 - THIN) * smooth(25.0, 31.0, x) * (1 - smooth(44.0, 50.0, x))),
+      ...slab(20.0, 55.0, () => 21.6, (x) => 3.4 - (3.4 - THIN) * smooth(25.0, 31.0, x) * (1 - smooth(44.0, 50.0, x))),
       // icicles: the higher flat shots hit them until they are shot away
       { type: 'add', x: 27.4, y: 17.4, rx: 0.42, ry: 1.5 }, { type: 'add', x: 27.4, y: 16.2, rx: 0.2, ry: 0.6 },
       { type: 'add', x: 46.8, y: 17.6, rx: 0.42, ry: 1.4 }, { type: 'add', x: 46.8, y: 16.4, rx: 0.2, ry: 0.6 },
       ...crag(8.0, 7.6), ...crag(24.0, 5.8, 1.1), ...crag(38.0, 5.0, 1.3), ...crag(54.0, 6.6, 1.0), ...crag(64.0, 8.0, 0.8),
     ],
-    backs: [{ x0: 18.4, x1: 56.6, y0: 12.0, y1: 20.6, color: 'rgba(30,44,72,0.86)' }],
+    backs: [{ x0: 20.4, x1: 54.6, y0: 12.0, y1: 20.6, color: 'rgba(30,44,72,0.86)' }],
     spots: [
-      { kind: 'pad', team: 0, range: [7.4, 8.0], dir: -1, to: { x: 23.0, y: 21.6 }, apex: 26.5 },
-      { kind: 'pad', team: 1, range: [65.4, 66.0], dir: 1, to: { x: 52.0, y: 21.6 }, apex: 26.5 },
+      { kind: 'pad', team: 0, range: [7.4, 8.0], dir: -1, to: { x: 25.0, y: 21.6 }, apex: 26.5 },
+      { kind: 'pad', team: 1, range: [65.4, 66.0], dir: 1, to: { x: 50.0, y: 21.6 }, apex: 26.5 },
       { kind: 'high', team: -1, range: [29.0, 45.0], sign: null, ...on(21.6), label: { name: '동굴 지붕', desc: '동굴 위. 조준선 두 배, 가운데는 1.3m라 깨지면 동굴로 떨어져요' } },
-      { kind: 'pad', team: -1, range: [19.8, 20.4], dir: -1, to: { x: 12.0, y: 13.0 }, apex: 24.0, ...on(21.6) },
-      { kind: 'pad', team: -1, range: [54.6, 55.2], dir: 1, to: { x: 62.0, y: 13.6 }, apex: 24.0, ...on(21.6) },
+      { kind: 'pad', team: -1, range: [21.8, 22.4], dir: -1, to: { x: 12.0, y: 13.0 }, apex: 24.0, ...on(21.6) },
+      { kind: 'pad', team: -1, range: [52.6, 53.2], dir: 1, to: { x: 62.0, y: 13.6 }, apex: 24.0, ...on(21.6) },
       { kind: 'tree', team: -1, range: [36.4, 38.4], sign: null, ...below(12.0), label: { name: '동굴 속 눈꽃 명당', desc: '내 차례가 시작될 때마다 특수 견과 +1. 바로 위 지붕이 가장 얇아요' } },
     ],
     features: { trees: [tree(37.4, 'snowoak', { h: 4.2, canopyR: 1.8, from: 17.0 })] },

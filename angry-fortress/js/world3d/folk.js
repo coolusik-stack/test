@@ -53,11 +53,34 @@ export class Squirrel {
     const bm = (lib.mat['band' + team] ||= Object.assign(lib.mat.hats.clone(), { color: new THREE.Color(TEAM_COL[team]) }));
     this.band.material = bm;
     if (hat === 'crown') { this.hat.material = (lib.mat.crown ||= Object.assign(lib.mat.hats.clone(), { metalness: 0.35, roughness: 0.35 })); }
+    // worn down as the match goes on (hurt(1), hurt(2)): a plaster on the cheek; a bandaged brow, the hat askew
+    const white = (lib.mat.gauze ||= new THREE.MeshStandardMaterial({ color: '#fff6ea', roughness: 0.95 })), pad = (lib.mat.pad ||= new THREE.MeshStandardMaterial({ color: '#f0b48a', roughness: 0.9 }));
+    this.plaster = new THREE.Group();
+    for (const a of [0.75, -0.75]) { const b = new THREE.Mesh((lib.geo.strip ||= new THREE.BoxGeometry(0.34, 0.115, 0.035)), pad); b.rotation.z = a; this.plaster.add(b); }
+    const dot = new THREE.Mesh((lib.geo.stripMid ||= new THREE.BoxGeometry(0.12, 0.12, 0.05)), white);
+    this.plaster.add(dot);
+    this.plaster.applyMatrix4(new THREE.Matrix4().makeRotationY(0.85).setPosition(0.43, 0.83, 0.37).premultiply(toHead));
+    this.head.add(this.plaster);
+    this.wrap = wear(lib.geo.band, HAT_X - 0.01, HAT_Y - 0.13, grow * 1.07);
+    this.wrap.material = white;
+    this.wrap.rotateX(0.16);
+    this.hatAt = { p: this.hat.position.clone(), q: this.hat.quaternion.clone() };
+    this.hurt(0);
     this.gaze = { yaw: 0, pitch: 0 };
     this.rest = {};
     // bones that get turned by hand after each frame of a move: a move only writes what it changes,
     // so they are first put back to where it left them
     for (const n of ['head', 'eyeL', 'eyeR', 'armL', 'armR', 'foreL', 'foreR']) this.rest[n] = this.bones[n].quaternion.clone();
+  }
+
+  hurt(band) {
+    if (this.worn === band) return;
+    this.worn = band;
+    this.plaster.visible = band >= 1;
+    this.wrap.visible = band >= 2;
+    this.hat.position.copy(this.hatAt.p);
+    this.hat.quaternion.copy(this.hatAt.q);
+    if (band >= 2) { this.hat.rotateX(0.34); this.hat.rotateZ(-0.12); this.hat.position.y += 0.05; }
   }
 
   act(name) {
@@ -177,6 +200,13 @@ class Captain {
     Object.assign(this, cartOf(p.look?.cart, this.cart));
     this.s = new Squirrel(who, p.team ? 1 : 0, p.look?.hat || 'acorn');
     this.s.root.position.set(-0.1, -0.1, 0);
+    // the cart cracks too
+    this.scars = [0, 1].map((big) => {
+      const g = new THREE.Group(), m = (lib.mat.crackle0 ||= new THREE.MeshBasicMaterial({ map: crackPicture(false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+      for (const z of [0.515, -0.515]) { const q = new THREE.Mesh((lib.geo.scar ||= new THREE.PlaneGeometry(1, 1)), m); q.position.set(big ? 0.3 : -0.28, -0.07, z); q.scale.set(big ? 0.95 : 0.7, big ? 0.72 : 0.55, 1); if (z < 0) q.rotation.y = Math.PI; g.add(q); }
+      this.cart.add(g);
+      return g;
+    });
     this.s.root.scale.setScalar(0.95);
     this.tilt.add(this.s.root);
     // rubber bands and the leather pouch
@@ -197,6 +227,8 @@ class Captain {
 
   mood(g) {
     const p = this.p;
+    if (g.opts.pose) { const t = (g.time + p.id * 3) % 11; return t < 4.5 ? ['idle', 1] : t < 6.5 ? ['cheer', 1] : t < 9 ? ['idle', 1] : ['salute', 1]; }
+    if (g.state === 'intro' && g.opts.campaign && p.id === 1) return [g.stateT < 1.2 ? 'cheer' : 'flex', 1];
     if (p.dead) return this.koT > 0.75 || p.fell ? ['dizzy', 1] : ['hit', 0.6];
     if (p.falling || p.padFlight) return [p.padFlight ? 'cheer' : 'scared', 1.2];
     if (p.hurtT > 0.3 && this.s.now !== 'hit') { this.squash = 1; return ['hit', 1.1]; }
@@ -207,7 +239,7 @@ class Captain {
     if (p.moving) return ['drive', 1.3];
     if (p.mood === 'happy') return ['cheer', 0.9];
     if (p.mood === 'scared') return ['scared', 1];
-    if (p.hp < 25) return ['sad', 0.8];
+    if (p.hp <= 33) return Math.sin(g.time * 0.5 + p.id) > -0.2 ? ['sad', 0.8] : ['idle', 0.7];
     return ['idle', 1];
   }
 
@@ -254,6 +286,11 @@ class Captain {
     if (was > 0.1 && !aiming) { this.twang = 1; this.fireT = g.state === 'flight' ? 0.95 : 0; }
     this.fireT = Math.max(0, (this.fireT || 0) - dt);
     this.twang = damp(this.twang, 0, 3.2, dt);
+    const band = p.hp > 66 ? 0 : p.hp > 33 ? 1 : 2;
+    s.hurt(band);
+    this.scars[0].visible = band >= 1;
+    this.scars[1].visible = band >= 2;
+    if (band === 2 && !p.dead && !g.opts.pose && Math.random() < dt * 1.6) g.fx.burst(q.x - f * 0.5, q.y + 0.3, 'dust', 1, { speed: 0.7, z: p.z - 0.3, color: 'rgba(96,86,80,0.75)' });
     const [move, speed] = this.mood(g);
     s.play(move, move === 'aim' ? 0.12 : move === 'fire' || move === 'hit' ? 0.06 : 0.22, speed);
     s.update(dt);

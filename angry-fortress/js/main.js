@@ -5,6 +5,8 @@ import { buildLandscape, WORLD } from './terrain.js';
 import { preloadSkies } from './scene.js';
 import * as Art from './art.js';
 import { playDemo } from './demo.js';
+import { RULES } from './rules.js';
+import * as Day from './daily.js';
 import Sound from './audio.js';
 import { storage, prefs, clamp, josa } from './util.js';
 import { AMMO, HP_MAX, STAMINA, TEAM, WEB_URL, KKANG_AT, CRUMBLE, THIN_GROUND } from './config.js';
@@ -254,6 +256,7 @@ function goTitle() {
   if (coach) { coach.stop(); coach = null; }
   $('#btn-train').hidden = !!seen.trained;
   show('title');
+  $('#title').classList.toggle('live', want3d());
   $('#hud').hidden = true;
   $('#netlost').hidden = true;
   renderRejoin();
@@ -261,7 +264,22 @@ function goTitle() {
   startDemo();
   Sound.music(settings.music ? 'menu' : null);
   renderRecord();
+  const prog = Camp.progress(), next = Camp.STAGES.find((s, i) => Camp.isOpen(prog, i) && !Camp.starCount(prog, s.id));
+  $('#solo-kicker').textContent = next ? `다음: ${Camp.stageName(next).split(' · ')[0]}` : `★ ${Camp.totalStars(prog)}`;
+  const k = Day.dayKey(), d = Day.record(), n = Day.streak(k);
+  $('#daily-kicker').textContent = d.key === k ? `오늘 ${d.score}점${n > 1 ? ` · ${n}일째` : ''}` : n ? `${n}일 연속 도전 중!` : `${Day.dayText(k)} · 다섯 알 과녁`;
+  $('#btn-daily').classList.toggle('fresh', d.key !== k);
   updateRotateHint();
+}
+
+function startDaily() {
+  tryFullscreen();
+  mode = 'cpu';
+  series = null;
+  nextRound = null;
+  const o = Day.dailyOpts();
+  startBattle({ ...o, looks: [myLook(), { hat: 'straw' }] });
+  banner('오늘의 한 판', `${Day.dayText(o.daily)} · 견과 다섯 알로 과녁을 맞혀요`, '#ffd21f');
 }
 
 function goSetup(m) {
@@ -284,12 +302,14 @@ function renderRecord() {
 }
 
 // ---------------------------------------------------------------- demo
+const TITLE_MAPS = ['oak', 'blossom', 'sunflower', 'maple', 'ginkgo', 'snowcliff'];
 function startDemo() {
   if (game) game.destroy();
   clearTimeout(demoRestartT);
   const theme = THEME_ORDER[Math.floor(Math.random() * THEME_ORDER.length)];
   const pick = () => Object.fromEntries(KINDS.map((k) => [k, LOOKS[k][Math.floor(Math.random() * LOOKS[k].length)].id]));
-  const g = new Game(canvas, { demo: true, mode: 'cpu', difficulty: 'normal', theme, wind: 'normal', timer: 0, guide: false, looks: [pick(), pick()] }, (evt) => {
+  const pose = want3d(); // in 3D the menus stand in front of your own captain; in 2D two CPUs play
+  const g = new Game(canvas, { demo: true, pose, mode: 'cpu', difficulty: 'normal', theme: pose ? TITLE_MAPS[Math.floor(Math.random() * TITLE_MAPS.length)] : theme, wind: 'normal', timer: 0, guide: false, flip: pose ? false : undefined, starts: pose ? [0, 0] : undefined, looks: [pose ? myLook() : pick(), pick()] }, (evt) => {
     if (evt === 'over' && g === game) demoRestartT = setTimeout(() => { if (g === game) startDemo(); }, 2200);
   }, size);
   game = g;
@@ -307,6 +327,7 @@ function startBattle(opts) {
   $('#hud').hidden = false;
   $('#banner').hidden = true;
   $('#tip').hidden = true;
+  $('#foecard').hidden = true;
   hint('', 0);
   rotatePaused = false;
   if (!opts.looks) opts = { ...opts, looks: [myLook(), DEFAULT_LOOK] };
@@ -356,35 +377,53 @@ function goCampaign() {
   renderCampaign();
 }
 
+let campSeason = null;
 function renderCampaign() {
   const prog = Camp.progress();
   $('#camp-stars').textContent = `★ ${Camp.totalStars(prog)} / ${Camp.MAX_STARS}`;
-  const grid = $('#camp-grid');
-  grid.innerHTML = '';
   const next = Camp.STAGES.findIndex((s, i) => Camp.isOpen(prog, i) && !Camp.starCount(prog, s.id));
+  campSeason ||= Camp.STAGES[Math.max(0, next)].season;
+  const tabs = $('#camp-tabs');
+  tabs.innerHTML = '';
   for (const season of Camp.SEASON_ORDER) {
-    const row = document.createElement('div');
-    row.className = 'camp-row';
-    row.dataset.season = season;
-    const label = document.createElement('span');
-    label.className = 'camp-map';
-    label.textContent = SEASONS[season];
-    row.append(label);
-    Camp.STAGES.forEach((s, i) => {
-      if (s.season !== season) return;
-      const b = document.createElement('button');
-      const open = Camp.isOpen(prog, i);
-      const got = Camp.starCount(prog, s.id);
-      b.className = 'stage' + (s.boss ? ' boss' : '') + (i === next ? ' next' : '');
-      b.disabled = !open;
-      b.dataset.stage = s.id;
-      b.setAttribute('aria-label', `${Camp.stageName(s)}${open ? `, 별 ${got}개` : ', 잠김'}`);
-      b.innerHTML = `<b>${Camp.stageNumber(s)}</b><span class="tile-map">${THEMES[s.theme].name}</span>${open ? `<span class="tile-stars">${'★'.repeat(got)}${'<i>★</i>'.repeat(3 - got)}</span>` : '<span class="tile-stars">🔒</span>'}`;
-      b.addEventListener('click', () => { Sound.play('tap'); openStage(s.id); });
-      row.append(b);
-    });
-    grid.append(row);
+    const b = document.createElement('button'), mine = Camp.STAGES.filter((s) => s.season === season), got = mine.reduce((n, s) => n + Camp.starCount(prog, s.id), 0);
+    b.textContent = `${SEASONS[season]} ★${got}`;
+    b.dataset.season = season;
+    b.setAttribute('role', 'tab');
+    b.classList.toggle('on', season === campSeason);
+    b.addEventListener('click', () => { Sound.play('tap'); campSeason = season; renderCampaign(); });
+    tabs.append(b);
   }
+  // the season's six islands along a dotted path
+  const grid = $('#camp-grid');
+  grid.dataset.season = campSeason;
+  grid.innerHTML = '<svg class="camp-path" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 25 H250 C300 25 300 75 250 75 H50" /></svg>';
+  Camp.STAGES.forEach((s, i) => {
+    if (s.season !== campSeason) return;
+    const open = Camp.isOpen(prog, i), got = Camp.starCount(prog, s.id), n = Camp.stageNumber(s), R = RULES[s.rule];
+    const b = document.createElement('button');
+    b.className = 'stage' + (R && R.boss ? ' boss' : '') + (i === next ? ' next' : '');
+    b.style.setProperty('--n', n);
+    b.style.setProperty('--snake', n <= 3 ? n : 10 - n); // the second row runs back the other way, along the path
+    b.disabled = !open;
+    b.dataset.stage = s.id;
+    b.setAttribute('aria-label', `${Camp.stageName(s)}${open ? `, 별 ${got}개` : ', 잠김'}`);
+    b.append(mapPicture(s.theme));
+    b.insertAdjacentHTML('beforeend', `<b>${n}</b><span class="tile-map">${THEMES[s.theme].name}</span>${open ? `<span class="tile-stars">${'★'.repeat(got)}${'<i>★</i>'.repeat(3 - got)}</span>` : '<span class="tile-lock">🔒</span>'}${R ? `<em>${R.boss ? '대장' : R.name}</em>` : ''}`);
+    b.addEventListener('click', () => { Sound.play('tap'); openStage(s.id); });
+    grid.append(b);
+  });
+}
+
+// A map's portrait: a photograph of it in 3D (assets/maps), or the little drawing if there is none.
+function mapPicture(id) {
+  const im = new Image();
+  im.className = 'map-pic';
+  im.alt = '';
+  im.decoding = 'async';
+  im.onerror = () => { const cv = document.createElement('canvas'); cv.className = 'map-pic'; cv.width = 192; cv.height = 108; drawMapPreview(cv, id); im.replaceWith(cv); };
+  im.src = `assets/maps/${id}.webp`;
+  return im;
 }
 
 let campStage = null;
@@ -398,6 +437,9 @@ function openStage(id) {
   $('#stage-foe-name').textContent = `상대: ${s.foe}`;
   const wind = { off: '바람 없음', normal: '바람 보통', strong: '강풍' }[s.wind];
   const cpu = { easy: '쉬움', normal: '보통', hard: '어려움' }[s.difficulty];
+  const R = RULES[s.rule];
+  $('#stage-twist').hidden = !R;
+  if (R) { $('#stage-twist b').textContent = R.name; $('#stage-twist span').textContent = R.text; $('#stage-twist').classList.toggle('boss', !!R.boss); }
   $('#stage-rule').textContent = `${wind} · CPU ${cpu}${s.boss ? ' · 마지막 대장' : ''}`;
   renderGoals($('#stage-goals'), Camp.goals(s), best, null);
   try { Art.drawCaptainIcon($('#stage-foe'), 1, s.look); } catch (e) { /* art not ready */ }
@@ -417,12 +459,19 @@ function renderGoals(list, goals, best, met) {
 }
 
 function startStage(s) {
+  campSeason = null;
   tryFullscreen();
   mode = 'cpu';
   series = null;
   nextRound = null;
   startBattle({ ...Camp.battleOpts(s), names: [TEAM[0].name, s.foe], looks: [myLook(), s.look] });
-  banner(Camp.stageName(s), `${josa(s.foe, '과', '와')} 대결!`, s.boss ? '#ffd21f' : '#fff');
+  // the foe steps on stage: name, and what is different here
+  const c = $('#foecard'), R = RULES[s.rule];
+  c.querySelector('small').textContent = Camp.stageName(s);
+  c.querySelector('strong').textContent = s.foe;
+  c.querySelector('span').textContent = R ? R.text : THEMES[s.theme].desc;
+  c.classList.toggle('boss', !!(R && R.boss));
+  c.hidden = false;
 }
 
 // On the result screen: which goals this match met, stars, and what just opened in the closet.
@@ -439,11 +488,16 @@ function campaignResult(r) {
   const opened = newlyOpened(j.before, j.after);
   if (opened.length) {
     const note = $('#unlock-note');
-    note.innerHTML = '';
-    note.append('깡단 옷장에 새로 열렸어요: ');
-    const b = document.createElement('b');
-    b.textContent = opened.map((o) => o.name).join(', ');
-    note.append(b);
+    note.innerHTML = '<b>옷장에 새로 열렸어요!</b>';
+    for (const o of opened.slice(0, 3)) {
+      const d = document.createElement('div'), cv = document.createElement('canvas'), nm = document.createElement('span');
+      cv.width = cv.height = 112;
+      const kind = KINDS.find((k) => LOOKS[k].some((x) => x.id === o.id && x.name === o.name)) || 'hat';
+      try { Art.drawLookIcon(cv, kind, o.id, 0, myLook().who); } catch (e) { /* art not ready */ }
+      nm.textContent = o.name;
+      d.append(cv, nm);
+      note.append(d);
+    }
     note.hidden = false;
   }
   const i = Camp.stageIndex(s.id);
@@ -468,12 +522,13 @@ async function shareResultCard() {
     sub,
     team: game.players[w].team,
     look: game.players[w].look,
-    map: stage ? `깡단 원정 · ${Camp.stageName(stage)}` : map,
-    stats: [['명중', P.hits], ['입힌 피해', P.dmg], ['남은 체력', P.hp]],
+    map: lastCard.daily ? `오늘의 한 판 · ${Day.dayText(lastCard.daily.key)}` : stage ? `깡단 원정 · ${Camp.stageName(stage)}` : map,
+    stats: lastCard.daily ? [['과녁', `${lastCard.daily.popped}/${lastCard.daily.total}`], ['점수', lastCard.daily.score], ['연속', `${Day.streak()}일`]] : [['명중', P.hits], ['입힌 피해', P.dmg], ['남은 체력', P.hp]],
     stars,
     url,
   });
-  const res = await shareCard(cv, `도토리깡 한 판! 🐿️ 너도 붙어 볼래?${url ? ' ' + url : ''}`);
+  const D = lastCard.daily;
+  const res = await shareCard(cv, D ? `도토리깡 오늘의 한 판 ${Day.dayText(D.key)}\n${Day.row(D.shots)} ${D.score}점${url ? '\n' + url : ''}` : `도토리깡 한 판! 🐿️ 너도 붙어 볼래?${url ? ' ' + url : ''}`);
   if (res === 'saved') toast('결과 카드를 저장했어요');
   else if (res === 'failed') toast('결과 카드를 보내지 못했어요');
 }
@@ -616,7 +671,7 @@ function onGameEvent(evt, data) {
       renderSlots();
       // the turn banner already says whose turn it is; a hint only where it helps
       if (p.remote) hint('친구가 조준하고 있어요…', 0);
-      else if (!p.isAI && !seen.tutorial && !coach) hint('새총 근처를 누른 채 뒤로 당겼다 놓으세요!', 0);
+      else if (!p.isAI && !seen.tutorial && !coach) hint(game.r3d ? '아무 데나 누르고 뒤로 당겼다 놓으세요!' : '새총 근처를 누른 채 뒤로 당겼다 놓으세요!', 0);
       else hint('', 0);
       if (!p.remote && !p.isAI && game.online) {
         Sound.play('select', { vol: 0.8 });
@@ -664,6 +719,9 @@ function onGameEvent(evt, data) {
       break;
     case 'spot':
       hint(data.text, 3.2);
+      break;
+    case 'daily':
+      syncTurn();
       break;
     case 'hud':
       renderSlots();
@@ -804,7 +862,7 @@ function syncTurn() {
   const p = game.players[game.turn];
   const pill = $('#turnpill');
   pill.style.setProperty('--team', TEAM[p.team].color);
-  $('#turntext').textContent = game.state === 'intro' ? (game.hold ? '친구와 맞추는 중' : '전투 준비') : turnLabel(p, false);
+  $('#turntext').textContent = game.daily ? `${game.daily.score}점 · ${Math.max(0, game.daily.left)}발 남음` : game.state === 'intro' ? (game.hold ? '친구와 맞추는 중' : '전투 준비') : turnLabel(p, false);
   for (const q of game.players) $('#pcard-' + q.id).classList.toggle('active', q === p && game.state !== 'intro');
   const w = game.wind, max = 10;
   const fill = $('#windfill');
@@ -854,6 +912,9 @@ function syncHud(force) {
   put($('#controls'), 'class:off', !game.canControl());
   put($('#hud'), 'class:pulling', !!(game.aim && !game.aim.ai && game.aim.power > 0.08));
   put($('#hud'), 'class:finale', !!game.finale);
+  put($('#hud'), 'class:entrance', game.state === 'intro' && !!game.opts.campaign && game.stateT < 2.9);
+  put($('#hud'), 'class:daily', !!game.daily);
+  if (game.state !== 'intro' && !$('#foecard').hidden) $('#foecard').hidden = true;
   put($('#movepad'), '--fuel', `${Math.round((cur.stamina / STAMINA) * 100)}%`);
   const tm = $('#timer');
   if (game.opts.timer && game.state === 'aim' && !cur.isAI && !cur.remote) {
@@ -943,27 +1004,44 @@ function showResult(r) {
   if (lastOpts.campaign) campStars = campaignResult(r);
   const iWon = r.winner >= 0 && (friend ? r.winner === me : cpu ? !r.isAIWin : true);
   if (iWon) Haptics.win(); else Haptics.lose();
+  const day = r.daily && Day.save(r.daily);
+  if (day) {
+    title = `${r.daily.score}점!`;
+    sub = day.isBest ? '내 최고 기록이에요!' : r.daily.stars >= 3 ? '과녁이 남아나질 않네요!' : r.daily.popped ? `과녁 ${r.daily.popped}개를 맞혔어요. 오늘 안에 더 높여 볼까요?` : '아깝다! 순서를 바꿔 다시 쏴 봐요';
+    $('#again-label').textContent = '다시 도전';
+  }
+  $('#daily-row').hidden = !day;
+  if (day) $('#daily-row').textContent = `${Day.row(r.daily.shots)}  ${day.streak > 1 ? `🔥 ${day.streak}일 연속` : `최고 ${day.best}점`}`;
   $('#result-title').textContent = title;
   $('#result-sub').textContent = sub;
+  // in 3D the winner themselves stand beside the panel; in 2D, their picture
+  $('#result').classList.toggle('live', !!(game && game.r3d));
   const face = $('#result-face');
   face.getContext('2d').clearRect(0, 0, face.width, face.height);
   try { const w = r.winner < 0 ? 0 : r.winner; Art.drawCaptainIcon(face, w, game && game.players[w] && game.players[w].look); } catch (e) { /* ignore */ }
   // the 깡단 next to the winner: dancing when you won, flexing ("다음엔 이긴다!") when you didn't
   const myTeam = friend ? me : 0;
   crewCanvas($('#result-crew'), iWon || (!cpu && !friend && r.winner >= 0) ? Math.max(0, r.winner) : myTeam, 0, iWon || (!cpu && !friend) ? 'dance' : 'flex');
-  lastCard = { r, title, sub, me: friend ? me : 0, stars: campStars };
+  lastCard = { r, title, sub, me: friend ? me : 0, stars: day ? r.daily.stars : campStars, daily: r.daily };
   const stars = $$('#stars i');
-  const n = campStars != null ? campStars : r.winner < 0 || (cpu && r.isAIWin) || (friend && r.winner !== me) ? 0 : r.stars;
-  stars.forEach((s, i) => s.classList.toggle('on', i < n));
-  for (let i = 0; i < n; i++) setTimeout(() => Sound.play('star', { pitch: 1 + i * 0.12 }), 350 + i * 300);
+  const n = day ? r.daily.stars : campStars != null ? campStars : r.winner < 0 || (cpu && r.isAIWin) || (friend && r.winner !== me) ? 0 : r.stars;
+  // the stars slam in one after another, each harder than the last
+  stars.forEach((s) => s.classList.remove('on'));
+  $('.result-panel').classList.remove('thump');
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    if (screen !== 'result') return;
+    stars[i].classList.add('on');
+    const p = $('.result-panel');
+    p.classList.remove('thump');
+    void p.offsetWidth;
+    p.classList.add('thump');
+    Sound.play('star', { pitch: 1 + i * 0.12 });
+    Sound.play('thud', { vol: 0.5 + i * 0.15 });
+    Haptics.tap();
+  }, 450 + i * 420);
   const P = r.players;
-  const rows = [
-    ['남은 체력', P[0].hp, P[1].hp],
-    ['입힌 피해', P[0].dmg, P[1].dmg],
-    ['명중', P[0].hits, P[1].hits],
-    ['부순 블록', P[0].blocks, P[1].blocks],
-    ['발사', P[0].shots, P[1].shots],
-  ];
+  const rows = [['입힌 피해', P[0].dmg, P[1].dmg], ['명중', P[0].hits, P[1].hits], ['발사', P[0].shots, P[1].shots]];
+  $('#stats').hidden = !!day;
   $('#stats').innerHTML =
     `<thead><tr><th></th><th class="t0">${esc(P[0].name)}</th><th class="t1">${esc(P[1].name)}</th></tr></thead><tbody>` +
     rows.map((r2) => `<tr><td>${r2[0]}</td><td>${r2[1]}</td><td>${r2[2]}</td></tr>`).join('') +
@@ -990,10 +1068,8 @@ function renderMaps() {
       const b = document.createElement('button');
       b.className = 'map';
       b.dataset.id = id;
-      const cv = document.createElement('canvas');
-      cv.width = 192;
-      cv.height = 108;
-      drawMapPreview(cv, id);
+      let cv;
+      if (id === 'random') { cv = document.createElement('canvas'); cv.width = 192; cv.height = 108; drawMapPreview(cv, id); } else cv = mapPicture(id);
       const name = document.createElement('span');
       name.textContent = id === 'random' ? '랜덤' : THEMES[id].name;
       const desc = document.createElement('small');
@@ -1116,22 +1192,23 @@ function drawMapPreview(cv, id) {
 }
 
 function renderHelpBirds() {
-  const wrap = $('#help-ammo');
-  if (wrap.childElementCount) return;
-  for (const type of Art.AMMO_TYPES) {
-    const d = document.createElement('div');
-    d.className = 'hb';
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 96;
-    try { Art.drawAmmoIcon(cv, type); } catch (e) { /* ignore */ }
-    const b = document.createElement('b');
-    b.textContent = Art.AMMO_INFO[type].name;
-    const s = document.createElement('small');
-    const ammo = AMMO[type].ammo;
-    s.textContent = `${Art.AMMO_INFO[type].desc} · ${ammo === Infinity ? '무제한' : ammo + '발'}`;
-    d.append(cv, b, s);
-    wrap.appendChild(d);
+  const wrap = $('#help-ammo'), open = () => !$('#help').hidden;
+  if (!wrap.childElementCount) {
+    for (const type of Art.AMMO_TYPES) {
+      const d = document.createElement('div');
+      d.className = 'hb';
+      const cv = document.createElement('canvas');
+      cv.width = 352; cv.height = 184;
+      cv.dataset.demo = type;
+      const b = document.createElement('b');
+      b.textContent = Art.AMMO_INFO[type].name;
+      const s = document.createElement('small'), ammo = AMMO[type].ammo;
+      s.textContent = `${Art.AMMO_INFO[type].desc.replace(/^터치하면 /, '')} · ${ammo === Infinity ? '무제한' : ammo + '발'}`;
+      d.append(cv, b, s);
+      wrap.appendChild(d);
+    }
   }
+  for (const cv of $$('#help canvas[data-demo]')) playDemo(cv, cv.dataset.demo, open);
 }
 
 function syncToggles() {
@@ -1445,6 +1522,7 @@ function bind() {
   for (const b of $$('#closet-tabs button')) b.addEventListener('click', () => { Sound.play('tap'); closetKind = b.dataset.k; renderCloset(); });
   click('#btn-train', () => { Sound.play('tap'); startTutorial(); });
   click('#help-train', () => { Sound.play('tap'); startTutorial(); });
+  click('#btn-daily', () => { Sound.play('tap'); startDaily(); });
   click('#btn-duo', () => { Sound.play('tap'); goSetup('pvp'); });
   click('#btn-friend', () => { Sound.play('tap'); goLobby(); });
   click('#btn-rejoin', () => {
@@ -1534,10 +1612,11 @@ function bind() {
   }
   click('#btn-pause', () => pause(true));
   click('#btn-resume', () => pause(false));
-  click('#btn-restart', () => { Sound.play('tap'); startBattle(lastOpts); });
+  click('#btn-restart', () => { Sound.play('tap'); if (lastOpts.daily) startDaily(); else if (lastOpts.campaign) startStage(Camp.stage(lastOpts.campaign)); else startBattle(lastOpts); });
   click('#btn-home', () => { Sound.play('back'); leaveOnline(); goTitle(); });
   click('#btn-again', () => {
     Sound.play('tap');
+    if (lastOpts.daily) { startDaily(); return; }
     if (lastOpts.tutorial) { goSetup('cpu'); return; }
     if (lastOpts.campaign) {
       const i = Camp.stageIndex(lastOpts.campaign);
@@ -1799,6 +1878,9 @@ async function boot() {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
   } catch (e) { /* fonts optional */ }
   goTitle();
+  const q = new URLSearchParams(location.search);
+  // the very first time, straight into the practice match: it teaches by playing
+  const fresh = !seen.trained && !seen.tutorial && !record.wins && !record.losses && !record.fw && !record.fl && !record.pvp && !q.has('join') && !q.has('menu') && !savedSession();
   preloadSkies(Object.values(THEMES)); // painted skies, ready before the first battle
   if (!window.claude) loadSite();
   if (Shop.shopAvailable()) Shop.restore(false); // quietly pick up purchases made on another phone
@@ -1814,6 +1896,7 @@ async function boot() {
     hostTries = 0;
     openLink(back.role, back.code, true);
   }
+  if (fresh) startTutorial();
   requestAnimationFrame((t) => { last = t; frame(t); });
   setTimeout(() => $('#boot').classList.add('gone'), 150);
   if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.href) && !window.claude) {

@@ -49,7 +49,7 @@ for (const suite of run) {
       page.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text())) page.errors.push('console: ' + m.text()); });
       // 2D unless a suite asks for 3D: software WebGL is far too slow for the timed ones
       const query = opts.query || '';
-      await page.goto(server.url + 'index.html' + (/look=/.test(query) ? query : query ? query + '&look=2d' : '?look=2d'));
+      await page.goto(server.url + 'index.html' + (/look=/.test(query) ? query : query ? query + '&look=2d' : '?look=2d') + '&menu=1');
       await page.waitForFunction(() => window.__af && window.planck, null, { timeout: 15000 });
       pages.push(page);
       return page;

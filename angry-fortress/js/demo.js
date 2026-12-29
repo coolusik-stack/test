@@ -42,7 +42,37 @@ export function drawDemo(cv, type, t) {
   const X0 = 12, Y0 = 62, VX = 92, VY = 96, at = (s) => [X0 + VX * s, Y0 - VY * s + (G * s * s) / 2];
   const nut = (kind, px, py, r, a = 0) => Art.drawNut(x, kind, px, py, r, a, { time: t, squash: 0, flip: false, state: 'fly', lookX: 1, lookY: 0 });
   const tap = (s) => { const d = t - s; if (d > -0.18 && d < 0.3) { x.strokeStyle = '#fff'; x.lineWidth = 2.4; x.globalAlpha = 1 - Math.max(0, d) / 0.3; const [px, py] = at(s); x.beginPath(); x.arc(px, py, 9 + Math.max(0, d) * 40, 0, TAU); x.stroke(); x.globalAlpha = 1; } };
-  if (type === 'acorn') {
+  if (type === 'pull') {
+    stage(x);
+    const k = t < 1.3 ? Math.min(1, t / 0.9) : 0, bx = 38, by = GY - 24, px = bx - 24 * k, py = by + 15 * k, d = t - 1.3;
+    x.strokeStyle = '#5a3216'; x.lineWidth = 5; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(bx, GY); x.lineTo(bx, by + 8); x.lineTo(bx - 7, by - 6); x.moveTo(bx, by + 8); x.lineTo(bx + 7, by - 6); x.stroke();
+    if (d < 0) {
+      x.strokeStyle = '#8a3522'; x.lineWidth = 2.6;
+      for (const o of [-7, 7]) { x.beginPath(); x.moveTo(bx + o, by - 6); x.lineTo(px, py); x.stroke(); }
+      nut('acorn', px, py, 8);
+      x.fillStyle = '#fff0c4'; x.strokeStyle = '#3a2216'; x.lineWidth = 1.6;
+      for (let i = 1; i < 9 * k; i++) { const s = i * 0.12; x.beginPath(); x.arc(bx + 118 * s, by - 74 * s + (G * s * s) / 2, 3.2 - i * 0.18, 0, TAU); x.stroke(); x.fill(); }
+      x.fillStyle = 'rgba(255,255,255,0.92)'; x.beginPath(); x.arc(px, py + 3, 10, 0, TAU); x.globalAlpha = 0.45; x.fill(); x.globalAlpha = 1;
+    } else if (d < 1.05) nut('acorn', bx + 118 * d, by - 74 * d + (G * d * d) / 2, 8, d * 4);
+    target(x, 150, d > 0.95 ? Math.max(0, 1 - (d - 0.95) * 2.5) : 0);
+  } else if (type === 'move') {
+    stage(x);
+    const side = t > 1.1 ? Math.min(1, (t - 1.1) * 2.4) : 0, mx = 78 + Math.min(1, t / 0.9) * 40;
+    x.save(); x.fillStyle = '#7a4a28'; x.strokeStyle = '#3a2216'; x.lineWidth = 2; x.beginPath(); x.roundRect ? x.roundRect(104, GY - 17, 62, 14, 7) : x.rect(104, GY - 17, 62, 14); x.fill(); x.stroke(); x.restore();
+    x.save(); x.translate(mx - 24 + side * 34, side * 11); x.scale(1 + side * 0.18, 1 + side * 0.18); x.translate(0, -side * 12); target.flip = true; target(x, 0, 0); x.restore();
+    const sx = 26, sy = 30, kx = side ? 0 : t < 0.9 ? 8 : 0, ky = side && side < 1 ? 8 : 0;
+    x.fillStyle = '#6a4a34'; x.strokeStyle = '#2b1a12'; x.lineWidth = 3; x.beginPath(); x.arc(sx, sy, 17, 0, TAU); x.fill(); x.stroke();
+    x.fillStyle = '#ffe879'; x.beginPath(); x.arc(sx + kx, sy + ky, 7, 0, TAU); x.fill(); x.stroke();
+  } else if (type === 'kkang') {
+    stage(x);
+    const d = t - 1.1;
+    x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(14, 12, 70, 8); x.fillStyle = '#ffc21f'; x.fillRect(14, 12, 70 * Math.min(1, t / 0.8), 8);
+    if (t > 0.8) { const p = 1 + 0.08 * Math.sin(t * 14); x.save(); x.translate(38, 48); x.scale(p, p); x.fillStyle = '#e0351a'; x.strokeStyle = '#2b1a12'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 19, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.font = '19px "Black Han Sans", Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('깡!', 0, 1); x.restore(); }
+    if (d > 0 && d < 0.5) { x.fillStyle = '#ff9a2a'; for (let i = 0; i < 6; i++) { x.globalAlpha = 0.6 - i * 0.09; x.beginPath(); x.arc(58 + d * 170 - i * 9, 42 + d * 40 - i * 2, 9 - i, 0, TAU); x.fill(); } x.globalAlpha = 1; nut('acorn', 58 + d * 170, 42 + d * 40, 9, d * 8); }
+    target(x, 146, d > 0.45 ? Math.max(0, 1.4 - (d - 0.45) * 1.6) : 0);
+    boom(x, 140, GY - 10, (d - 0.45) / 0.6, 44);
+  } else if (type === 'acorn') {
     const T = 1.36, hit = t > T ? Math.max(0, 1 - (t - T) * 2) : 0;
     stage(x);
     target(x, 146, hit);

@@ -14,6 +14,8 @@ import { Crew } from './crew.js';
 import { PAD_COST, POCKET, infoOf, spotsAt, hasSpot, padAt, padLaunch, drawSpots } from './spots.js';
 import { clamp, rng, lerp, dist } from './util.js';
 import { cleanLook } from './looks.js';
+import { RULES } from './rules.js';
+import { Daily } from './daily.js';
 import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './side.js';
 import {
   GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
@@ -25,7 +27,7 @@ const planck = window.planck;
 const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hive: 'break_wood', mushroom: 'boing', crate: 'break_wood', log: 'break_wood', trunk: 'break_wood' };
 const HIT_SFX = { wood: 'hit_wood', stone: 'hit_stone', leaf: 'rustle', hive: 'hit_wood', mushroom: 'boing', crate: 'hit_wood', log: 'hit_wood', trunk: 'hit_wood' };
 const BREAK_FX = { wood: 'wood', stone: 'stone', leaf: 'leaf', hive: 'honey', mushroom: 'dust', crate: 'wood', log: 'wood', trunk: 'wood' };
-const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop']);
+const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop', 'target']);
 const SOFT = new Set(['leaf', 'wood', 'crate', 'hive']); // what a dashing pine nut goes through
 const PASSABLE = new Set(['block', 'stump', 'bumper', 'tree']); // on the middle line: missed from the side (side.js)
 const FUR = ['#d9642c', '#8a8580']; // captain fur colours for tufts that fly off on hits
@@ -210,6 +212,12 @@ export class Game {
     this.cam.tx = this.cam.x; this.cam.ty = this.cam.y; this.cam.tz = this.cam.zoom;
     this.turn = this.opts.firstTurn ?? 0;
     this.crew = new Crew(this);
+    // the campaign's house rules, or the day's target range
+    this.rule = (!this.online && RULES[this.opts.rule]) || null;
+    this.rs = {};
+    if (this.opts.pose) this.hold = true; // only standing there, behind the menus
+    if (this.rule && this.rule.start) this.rule.start(this);
+    if (this.opts.daily) { this.daily = new Daily(this); this.daily.bodies(); }
   }
 
   _placeStructure(bp, back, facing) {
@@ -282,7 +290,8 @@ export class Game {
         const P = s.ref;
         if (P.dead) continue;
         if (SENSORS.has(o.kind)) {
-          if (o.kind === 'drop') this.events.onDropHit(P);
+          if (o.kind === 'target') { if (P.kind !== 'fallnut') this.daily.pop(o.ref); }
+          else if (o.kind === 'drop') this.events.onDropHit(P);
           else this.forest.onSensor(P, o);
           continue;
         }
@@ -441,6 +450,8 @@ export class Game {
 
   _hurt(p, dmg, attacker) {
     if (p.dead || dmg <= 0) return;
+    if (this.rule && this.rule.hurt) dmg = this.rule.hurt(this, p, dmg);
+    if (this.daily && p.id === 1) this.daily.hurt(Math.min(dmg, p.hp));
     dmg = Math.min(dmg, p.hp);
     if (dmg >= 1.5) this._hap(this.isMine(p) ? 'hurt' : 'hit', dmg);
     p.hp -= dmg;
@@ -521,7 +532,7 @@ export class Game {
     p.fell = fell;
     const pos = p.body.getPosition(), other = this.players[1 - p.id];
     p.koT = this.time;
-    this.finale = other.dead || this.opts.demo ? null : { loser: p, winner: other, t: fell ? 0.5 : 0, fell, dir: (p.rock && this.time - p.rock.t < 0.3 && p.rock.dir) || -p.facing };
+    this.finale = other.dead || this.opts.demo || this.daily ? null : { loser: p, winner: other, t: fell ? 0.5 : 0, fell, dir: (p.rock && this.time - p.rock.t < 0.3 && p.rock.dir) || -p.facing };
     if (fell) {
       // swallowed by the clouds
       this._sfx('poof', { vol: 1 });
@@ -634,6 +645,7 @@ export class Game {
         p.body.applyLinearImpulse(V((dx / l) * push * kb * k * m, (dy / l) * push * kb * k * m + 1.5 * k * m), p.body.getPosition(), true);
       }
     }
+    if (this.daily) this.daily.blast(x, y, r);
     this.forest.onExplosion(x, y, r, dmg, owner);
     // blocks
     for (const B of this.blocks) {
@@ -839,7 +851,8 @@ export class Game {
     this.aim = null;
     this.setState('flight');
     // fall back to acorns when this nut ran out
-    if (p.ammo[type] <= 0) p.sel = 'acorn';
+    if (p.ammo[type] <= 0) p.sel = AMMO_KEYS.find((k) => p.ammo[k] > 0) || 'acorn';
+    if (this.daily) this.daily.launch();
     this.emit('fired', { player: p.id, type });
   }
 
@@ -926,9 +939,12 @@ export class Game {
     const r = rng((this.seed + Math.imul(this.turnNo, 7919)) >>> 0); // both phones roll the same wind
     const prev = this.wind;
     this.wind = this.windMax ? Math.round((r() * 2 - 1) * this.windMax) : 0;
+    if (this.rule && this.rule.wind) this.wind = this.rule.wind(this, this.turnNo);
+    if (this.daily) this.wind = this.daily.wind ??= this.wind; // one wind for the whole range
     this.event = this.events.kindFor(this.turnNo);
     const eventFirst = this.events.onTurnStart(this.turnNo); // gust, wet carts, the drop; true = the boar runs now
-    this._spotReward(p);
+    if (!this.daily) this._spotReward(p);
+    if (this.rule && this.rule.turn) this.rule.turn(this, p);
     if (Math.abs(this.wind - prev) >= 3) this._sfx('wind', { vol: 0.6 });
     p.stamina = STAMINA;
     p.moveDir = p.sideDir = 0;
@@ -1057,7 +1073,14 @@ export class Game {
   }
 
   _afterTurn() {
+    if (this.daily) {
+      if (this.daily.after()) { this.finish(this.players[0].dead ? null : this.players[0]); return; }
+      this.turn = 0;
+      this.startTurn();
+      return;
+    }
     const alive = this.players.filter((p) => !p.dead);
+    if (alive.length === 2 && this.rule && this.rule.after) { const w = this.rule.after(this); if (w) { this.finish(w); return; } }
     if (alive.length < 2) {
       this.finish(alive.length === 1 ? alive[0] : null);
       return;
@@ -1084,6 +1107,7 @@ export class Game {
     const w = this.winner;
     const stars = w ? (w.hp >= 70 ? 3 : w.hp >= 35 ? 2 : 1) : 0;
     return {
+      daily: this.daily ? this.daily.result() : null,
       winner: w ? w.id : -1,
       winnerName: w ? w.name : null,
       isAIWin: w ? w.isAI : false,
@@ -1200,6 +1224,7 @@ export class Game {
     this.nextBlockId = Math.max(this.nextBlockId, s.nb);
     this.forest.load(s.f, new Map(this.blocks.map((b) => [b.id, b])));
     if (this.events) this.events.load(s.ev);
+    if (this.daily) this.daily.bodies();
     // nothing transient survives a hand-over
     this.line = null;
     this.projectiles = [];
@@ -1330,6 +1355,7 @@ export class Game {
 
   pointerDown(id, sx, sy) {
     if (this.paused) return;
+    if (this.state === 'intro' && this.opts.campaign && this.stateT > 0.5) { this.stateT = Math.max(this.stateT, 4.2); return; }
     if (this.finale && this.finale.t > 0.9) { this.finale.t = Math.max(this.finale.t, 4.4); return; } // seen it: on to the result
     this.pointers.set(id, { x: sx, y: sy, sx, sy, t: performance.now() });
     if (this.pointers.size === 2) {
@@ -1775,7 +1801,7 @@ export class Game {
       this._netFinish();
       return;
     }
-    if (!p.remote && (this.players[0].dead || this.players[1].dead) && (this.state === 'intro' || this.state === 'aim' || this.state === 'ai-think' || this.state === 'ai-move' || this.state === 'ai-aim' || this.state === 'event')) {
+    if (!p.remote && (this.players[0].dead || (this.players[1].dead && !this.daily)) && (this.state === 'intro' || this.state === 'aim' || this.state === 'ai-think' || this.state === 'ai-move' || this.state === 'ai-aim' || this.state === 'event')) {
       // e.g. drove off a cliff, or sank while the turn banner was up: the turn is over
       this.aim = null;
       p.moveDir = p.sideDir = 0;
@@ -1784,12 +1810,12 @@ export class Game {
     }
     switch (this.state) {
       case 'intro': {
-        if (this.stateT > 0.35 && !this._introPanned) {
+        if (this.stateT > (this.opts.campaign ? 2.9 : 0.35) && !this._introPanned) {
           this._introPanned = true;
           const p0 = this.players[this.turn].body.getPosition();
           this.cam.focus(p0.x, p0.y + 3, this.cam.baseZoom, 1.1);
         }
-        if (this.stateT > 2.4 && !this.hold) this.startTurn();
+        if (this.stateT > (this.opts.campaign ? 4.2 : 2.4) && !this.hold) this.startTurn();
         break;
       }
       case 'event': {
@@ -2193,7 +2219,7 @@ export class Game {
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!this.opts.demo) this.r3d.overlay(ctx, dpr, W, H);
       this._drawScreenFx(ctx, W, H, dpr);
-      if (!this.silent && !this.finale) this._drawOffscreen(ctx, dpr);
+      if (!this.silent && !this.finale && !this.over && this.state !== 'intro') this._drawOffscreen(ctx, dpr);
       return;
     }
     this.scene.drawBack(ctx, cam, W, H, dpr, this.time);
@@ -2235,6 +2261,8 @@ export class Game {
     }
 
     this.events.drawWorld(ctx, this.time, this._frameDt || 0.016);
+    if (this.daily) this._drawTargets(ctx);
+    for (const x of this.rs.holes || []) { const y = this.terrain.surfaceY(x); if (y > 0) { ctx.fillStyle = this.theme.ground.dirtDark; ctx.beginPath(); ctx.ellipse(x, -y, 1.25, 0.42, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1d0f08'; ctx.beginPath(); ctx.ellipse(x, -y - 0.3, 0.7, 0.16, 0, 0, TAU); ctx.fill(); } }
 
     // spots (strips, signs, pads), then captains and their 깡단
     drawSpots(ctx, this, view);
@@ -2489,6 +2517,18 @@ export class Game {
       if (i % 3 === 0) pts.push([x, y, depth(x)]);
     }
     return { pts, hit: null, max: steps };
+  }
+
+  // the day's targets: rings on a balloon, and a golden one
+  _drawTargets(ctx) {
+    for (const t of this.daily.targets) {
+      if (t.got) continue;
+      const y = -t.y + Math.sin(this.time * 1.6 + t.ph) * 0.08;
+      ctx.fillStyle = t.kind === 'gold' ? '#ffd21f' : t.kind === 'sky' ? '#58b2ee' : '#ff6a5a';
+      ctx.beginPath(); ctx.ellipse(t.x, y - t.r - 0.55, 0.42, 0.52, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#3a2216'; ctx.lineWidth = 0.05; ctx.stroke();
+      for (const [k, c] of t.kind === 'gold' ? [[1, '#e89a10'], [0.72, '#ffe879'], [0.4, '#ffb000']] : [[1, '#f4f0e4'], [0.76, '#e2503a'], [0.5, '#f4f0e4'], [0.26, '#e2503a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(t.x, y, t.r * k, 0, TAU); ctx.fill(); if (k === 1) ctx.stroke(); }
+    }
   }
 
   _drawAimGuide(ctx, p) {

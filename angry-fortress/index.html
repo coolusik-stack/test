@@ -52,17 +52,17 @@
       <span class="logo-top"><svg class="logo-acorn" aria-hidden="true"><use href="#i-acorn"/></svg>도토리</span>
       <span class="logo-main logo-kkang"><span class="lm-back" aria-hidden="true">깡!</span><span class="lm-front">깡!</span></span>
       <canvas class="logo-crew" id="logo-crew" width="240" height="240" aria-hidden="true"></canvas>
-      <span class="logo-tag">작아도 깡 하나는 숲에서 제일!</span>
     </div>
     <div class="menu">
       <button class="btn btn-yellow btn-big btn-hero" id="btn-friend"><span class="btn-kicker">각자 폰으로 1:1</span>친구와 대결</button>
       <button class="btn btn-cream btn-sm btn-rejoin" id="btn-rejoin" hidden></button>
       <button class="btn btn-green btn-sm btn-train" id="btn-train" hidden><span class="btn-kicker">처음이라면?</span>1분 연습 한 판</button>
       <div class="menu-row menu-duo">
-        <button class="btn btn-blue btn-mid" id="btn-duo"><span class="btn-kicker">폰 하나로</span>번갈아 대결</button>
-        <button class="btn btn-red btn-mid" id="btn-solo"><span class="btn-kicker">혼자서 · CPU</span>깡단 원정</button>
+        <button class="btn btn-red btn-mid" id="btn-solo"><span class="btn-kicker" id="solo-kicker">혼자서 · CPU</span>깡단 원정</button>
+        <button class="btn btn-purple btn-mid" id="btn-daily"><span class="btn-kicker" id="daily-kicker">다섯 알 과녁 쏘기</span>오늘의 한 판</button>
       </div>
-      <div class="menu-row">
+      <div class="menu-row menu-small">
+        <button class="btn btn-blue btn-sm" id="btn-duo">폰 하나로 둘이서</button>
         <button class="btn btn-cream btn-icon" id="btn-closet" aria-label="깡단 옷장"><svg><use href="#i-shirt"/></svg></button>
         <button class="btn btn-cream btn-icon" id="btn-help" aria-label="게임 방법"><svg><use href="#i-help"/></svg></button>
         <button class="btn btn-cream btn-icon" id="btn-settings" aria-label="설정"><svg><use href="#i-gear"/></svg></button>
@@ -119,13 +119,12 @@
     <header class="panel-head">
       <button class="btn btn-cream btn-icon btn-sm" id="camp-back" aria-label="뒤로"><svg><use href="#i-left"/></svg></button>
       <h2>깡단 원정</h2>
+      <button class="btn btn-cream btn-sm" id="camp-free">자유 연습</button>
+      <button class="btn btn-yellow btn-icon btn-sm" id="camp-closet" aria-label="깡단 옷장"><svg><use href="#i-shirt"/></svg></button>
       <span class="star-total" id="camp-stars"></span>
     </header>
+    <div class="seg camp-tabs" id="camp-tabs" role="tablist" aria-label="계절"></div>
     <div class="camp-grid" id="camp-grid"></div>
-    <div class="menu-row camp-foot">
-      <button class="btn btn-cream" id="camp-free">자유 연습</button>
-      <button class="btn btn-yellow" id="camp-closet"><svg><use href="#i-shirt"/></svg>깡단 옷장</button>
-    </div>
   </div>
 </section>
 
@@ -139,6 +138,7 @@
         <p class="stage-rule" id="stage-rule"></p>
       </div>
     </div>
+    <p class="stage-twist" id="stage-twist" hidden><b></b><span></span></p>
     <ol class="goals" id="stage-goals"></ol>
     <div class="menu-row">
       <button class="btn btn-cream" id="stage-back">뒤로</button>
@@ -207,18 +207,6 @@
             <button data-v="1">단판</button><button data-v="3">3판 2선승</button>
           </div>
         </div>
-        <div class="field">
-          <span class="field-label">화면</span>
-          <div class="seg" data-key="view">
-            <button data-v="3d">3D</button><button data-v="2d">2D (가볍게)</button>
-          </div>
-        </div>
-        <div class="field">
-          <span class="field-label">조준선</span>
-          <div class="seg" data-key="guide">
-            <button data-v="on">보이기</button><button data-v="off">숨기기</button>
-          </div>
-        </div>
       </div>
       <div class="setup-maps">
         <span class="field-label">전장</span>
@@ -276,6 +264,7 @@
     <div class="ammo" id="ammo"></div>
   </div>
   <div class="banner" id="banner" hidden><strong id="banner-text"></strong><span id="banner-sub"></span></div>
+  <div class="foecard" id="foecard" hidden><small></small><strong></strong><span></span></div>
   <div class="tip" id="tip" hidden></div>
   <div class="away-pill" id="away" role="status" hidden><i class="away-dot"></i>친구가 잠깐 다른 앱을 보고 있어요. 돌아오면 이어서 해요</div>
   <div class="coach" id="coach" hidden>
@@ -323,6 +312,18 @@
       <button class="tgl" data-toggle="music"><svg><use href="#i-music"/></svg><span>음악</span></button>
       <button class="tgl" data-toggle="vibe"><svg><use href="#i-vibe"/></svg><span>진동</span></button>
     </div>
+    <div class="field">
+      <span class="field-label">화면</span>
+      <div class="seg" data-key="view">
+        <button data-v="3d">3D</button><button data-v="2d">2D (가볍게)</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="field-label">조준선</span>
+      <div class="seg" data-key="guide">
+        <button data-v="on">보이기</button><button data-v="off">숨기기</button>
+      </div>
+    </div>
     <button class="btn btn-cream" id="settings-restore" hidden>구매 복원</button>
     <button class="btn btn-yellow" id="settings-close">확인</button>
     <small class="app-version" id="app-version"></small>
@@ -334,19 +335,13 @@
   <div class="panel help-panel">
     <button class="btn btn-cream btn-icon btn-sm panel-x" id="help-x" aria-label="닫기"><svg><use href="#i-play"/></svg></button>
     <h2>게임 방법</h2>
-    <ol class="steps">
-      <li><b>친구와 대결</b><span>'친구와 대결'에서 방을 만들고 4자리 코드를 친구에게 알려주세요. 친구가 코드로 들어오면 각자 폰으로 번갈아 쏘며 싸워요. 대결 중에는 😆 버튼으로 이모티콘을 보낼 수 있어요.</span></li>
-      <li><b>떨어뜨리면 이긴다</b><span>숲은 구름 위에 떠 있는 섬이에요. 상대 발밑의 땅을 파내면 구름 아래로 떨어져 체력과 상관없이 즉시 K.O.! 땅이 얇아지면 금이 가고 흙부스러기가 떨어져요. 내 발밑이 갈라지면 움직여 피하세요(수레는 벼랑 끝에서 알아서 멈춰요).</span></li>
-      <li><b>사방으로 움직이기</b><span>왼쪽 아래 스틱을 좌우로 밀면 앞뒤로, 위아래로 밀면 옆으로 비켜서요. 쓰러진 나무나 요새는 앞으로만 밀어도 알아서 돌아가요. 옆으로 비켜서면 내 요새에 걸리지 않고 낮게 쏠 수 있지만, 요새가 나를 막아 주지도 않아요. 멧돼지도 옆으로 피할 수 있어요. 테두리의 노란 띠가 이번 차례에 남은 이동량이에요.</span></li>
-      <li><b>명당을 차지하라</b><span>맵마다 자리에 장점과 약점이 있어요(표지판을 보세요). 🔭 전망대: 조준선이 두 배. 🛡️ 굴·뜬바위 그늘: 위에서 오는 공격과 폭발을 막지만 낮게 쏜 건 들어와요. 🌰 명당: 차례를 시작하면 특수 견과 +1. 👑 고지: 전망대+명당. 🍄 트램펄린: 올라타면 다른 섬으로 슝! 🌉 흙다리: 건너편으로 가는 유일한 길이지만 얇아서 잘 무너져요. 흙 속에 숨으면 폭발 피해가 크게 줄어요.</span></li>
-      <li><b>당기고 놓기</b><span>내 새총 근처를 터치한 채 뒤로 당겼다 놓으면 발사! 더 멀리 당길수록 세게 날아가요. 조준선의 빨간 X는 내 요새에 걸린다는 뜻이에요.</span></li>
-      <li><b>바람을 읽기</b><span>위쪽 바람 표시를 보세요. 높이 쏠수록 바람에 많이 밀려요. 흰 점선은 지난 발사 궤적이에요.</span></li>
-      <li><b>특수 견과 쓰기</b><span>날아가는 중 화면을 터치하면 능력 발동! 잣은 돌진, 땅콩은 분열, 밤송이는 가시 대폭발. 호두는 수직으로 내리꽂혀 땅을 뚫고 들어가 속에서 터져요. 상대 바로 옆을 뚫으면 발밑이 텅 비어요!</span></li>
-      <li><b>숲의 장애물</b><span>도토리나무를 맞히면 열매가 떨어지고, 부수면 쓰러져요. 거미줄은 견과를 붙잡고, 민들레는 바람을 뒤집어요. 도토리 바구니를 깨면 특수 견과 +1! 오래 끌면 구름이 차올라요.</span></li>
-      <li><b>숲 예보와 보급</b><span>5턴마다 돌풍·소나기·도토리 비·멧돼지 돌진 중 하나가 두 턴 동안 벌어져요. 한 턴 전에 바람 표시 아래로 미리 알려줘요. 하늘에서 천천히 내려오는 나뭇잎 낙하산 보급을 먼저 맞히면 체력이나 특수 견과를 받아요.</span></li>
-      <li><b>깡단 원정과 옷장</b><span>혼자서는 깡단 원정! 봄·여름·가을·겨울, 단계마다 다른 숲에서 스물네 단계가 기다려요(아주 가까운 섬, 아주 먼 기둥, 위아래로 포개진 벼랑, 천장 낮은 동굴, 층층 맵까지). 단계마다 별이 세 개 걸려 있어요(이기기, 체력 절반 이상 남기기, 단계별 도전). 옷장에서 대장(토리·밤보·다트)을 고르고, 모은 별로 모자·수레·발사 자국을 열 수 있고, 친구 대결에서도 그대로 보여요.</span></li>
-      <li><b>3판 2선승</b><span>진 쪽이 다음 전장을 고르고 먼저 쏴요. 한 판만 이기면 끝나는 매치 포인트를 노려 보세요.</span></li>
+    <ol class="steps" id="help-cards">
+      <li><canvas width="352" height="184" data-demo="pull"></canvas><b>당겼다 놓기</b><span>화면 아무 데나 누르고 뒤로 당겼다 놓으면 발사!</span></li>
+      <li><canvas width="352" height="184" data-demo="walnut"></canvas><b>발밑을 파내면 K.O.</b><span>체력이 남아도 구름 아래로 떨어지면 끝이에요.</span></li>
+      <li><canvas width="352" height="184" data-demo="move"></canvas><b>스틱으로 사방 이동</b><span>위아래로 밀면 옆으로 비켜서요. 금이 가면 피하세요.</span></li>
+      <li><canvas width="352" height="184" data-demo="kkang"></canvas><b>맞을수록 깡!</b><span>50만큼 맞으면 한 판에 한 번, 훨씬 센 깡 샷이 열려요.</span></li>
     </ol>
+    <h3 class="help-sub">견과마다 다른 재주 (날아가는 중 화면을 톡!)</h3>
     <div class="help-ammo" id="help-ammo"></div>
     <div class="menu-row">
       <button class="btn btn-cream" id="help-train">연습 한 판 다시 하기</button>
@@ -358,27 +353,22 @@
 <!-- ============ RESULT ============ -->
 <section id="result" class="screen modal" hidden>
   <div class="panel result-panel">
-    <div class="result-main">
-      <div class="result-head">
-        <canvas id="result-face" width="160" height="160"></canvas>
-        <canvas id="result-crew" width="160" height="160" aria-hidden="true"></canvas>
-        <div>
-          <div class="series-score" id="series-score" hidden><b class="t0">0</b><span>:</span><b class="t1">0</b></div>
-          <h2 id="result-title">승리!</h2>
-          <p id="result-sub"></p>
-          <div class="stars" id="stars"><i></i><i></i><i></i></div>
-        </div>
-      </div>
-      <ol class="goals result-goals" id="result-goals" hidden></ol>
-      <p class="unlock-note" id="unlock-note" hidden></p>
-      <p class="rematch-note" id="rematch-note" hidden></p>
-      <div class="menu-row">
-        <button class="btn btn-yellow" id="btn-again"><svg><use href="#i-redo"/></svg><span id="again-label">한 판 더</span></button>
-        <button class="btn btn-cream" id="btn-menu"><svg><use href="#i-home"/></svg>메뉴로</button>
-        <button class="btn btn-cream btn-icon" id="btn-card" aria-label="결과 카드 공유하기"><svg><use href="#i-share"/></svg></button>
-      </div>
-    </div>
+    <canvas id="result-face" width="160" height="160"></canvas>
+    <canvas id="result-crew" width="160" height="160" aria-hidden="true"></canvas>
+    <div class="series-score" id="series-score" hidden><b class="t0">0</b><span>:</span><b class="t1">0</b></div>
+    <h2 id="result-title">승리!</h2>
+    <p id="result-sub"></p>
+    <div class="stars" id="stars"><i></i><i></i><i></i></div>
+    <p class="daily-row" id="daily-row" hidden></p>
+    <ol class="goals result-goals" id="result-goals" hidden></ol>
     <table class="stats" id="stats"></table>
+    <div class="unlock-note" id="unlock-note" hidden></div>
+    <p class="rematch-note" id="rematch-note" hidden></p>
+    <div class="menu-row">
+      <button class="btn btn-yellow" id="btn-again"><svg><use href="#i-redo"/></svg><span id="again-label">한 판 더</span></button>
+      <button class="btn btn-cream" id="btn-menu"><svg><use href="#i-home"/></svg>메뉴로</button>
+      <button class="btn btn-cream btn-icon" id="btn-card" aria-label="결과 카드 공유하기"><svg><use href="#i-share"/></svg></button>
+    </div>
   </div>
 </section>
 

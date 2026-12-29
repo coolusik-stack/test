@@ -73,7 +73,7 @@ export const FLOOD_STEP = 1.2;
 // A cart won't drive itself over a drop deeper than this (being knocked off is another story).
 export const CLIFF_STOP = 2.2;
 // Ground thinner than this under a captain shows cracks (and the CPU smells an opening).
-export const THIN_GROUND = 2.8;
+export const THIN_GROUND = 2.5;
 // A crust thinner than this under a cart gives way the moment something hits close by.
 export const CRUMBLE = 2.0;
 

@@ -480,6 +480,48 @@ export class Props {
       c.position.y = 0.45 + 1.6 * m.userData.open;
       c.visible = m.userData.open > 0.06;
     }
+    // the day's targets, each hanging from its balloon
+    if (g.daily) for (const T of g.daily.targets) {
+      if (T.got) continue;
+      const m = this._at(T, () => {
+        const grp = new THREE.Group(), gold = T.kind === 'gold', cv = document.createElement('canvas');
+        cv.width = cv.height = 128;
+        const x = cv.getContext('2d');
+        for (const [k, c] of gold ? [[1, '#e89a10'], [0.8, '#ffe879'], [0.5, '#ffb000'], [0.22, '#fff6c8']] : [[1, '#fff8e8'], [0.78, '#e2402a'], [0.54, '#fff8e8'], [0.3, '#e2402a']]) { x.fillStyle = c; x.beginPath(); x.arc(64, 64, 64 * k, 0, 7); x.fill(); }
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: gold ? '#ffb000' : '#000000', emissiveIntensity: 0.35 }), rim = new THREE.MeshStandardMaterial({ color: gold ? '#d98a10' : '#9a5a30', roughness: 0.8 });
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(T.r, T.r, 0.2, 28), [rim, face, face]);
+        disc.rotation.x = Math.PI / 2;
+        const bm = new THREE.MeshPhysicalMaterial({ color: gold ? '#ffd21f' : T.kind === 'sky' ? '#4aa8f0' : '#ff5a4a', roughness: 0.25, clearcoat: 1 }), ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), bm);
+        ball.scale.y = 1.18;
+        ball.position.y = T.r + 1.0;
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 5), rim);
+        str.position.y = T.r + 0.22;
+        for (const o of [disc, ball, str]) { o.castShadow = true; grp.add(o); }
+        this.owned.push(tex, face, rim, bm, disc.geometry, ball.geometry, str.geometry);
+        return grp;
+      });
+      m.position.set(T.x, T.y + Math.sin(t * 1.6 + T.ph) * 0.08, 0);
+      m.rotation.set(0, Math.sin(t * 0.7 + T.ph) * 0.35, Math.sin(t * 1.1 + T.ph) * 0.06);
+    }
+    // the burrows a mole of a captain pops out of
+    for (const hx of (g.rs && g.rs.holes) || []) {
+      const gy = g.terrain.surfaceY(hx);
+      if (gy < 0) continue;
+      const m = this._at('hole' + hx, () => {
+        const grp = new THREE.Group(), d = new THREE.MeshStandardMaterial({ color: g.theme.ground.dirt, roughness: 1 }), k = new THREE.MeshBasicMaterial({ color: '#1a0d06' });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.36, 9, 20), d), hole = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), k);
+        ring.rotation.x = hole.rotation.x = -Math.PI / 2;
+        ring.scale.z = 0.8;
+        hole.position.y = 0.05;
+        ring.receiveShadow = ring.castShadow = true;
+        grp.add(ring, hole);
+        this.owned.push(d, k, ring.geometry, hole.geometry);
+        return grp;
+      });
+      m.position.set(hx, gy + 0.02, -0.2);
+    }
     const b = ev && ev.boar;
     if (b) {
       const m = this._at('boar', () => {
