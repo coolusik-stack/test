@@ -87,7 +87,10 @@ export default {
       await click('#btn-menu'); await click('#camp-back'); await click('#btn-daily'); await done('daily', true);
       await page.evaluate(() => window.__af.startBattle({ mode: 'cpu', difficulty: 'easy', theme: 'oak', wind: 'off', timer: 0, guide: true })); 
       await page.evaluate(() => document.querySelector('#btn-pause').click()); await look('pause', ['#btn-resume', '#btn-restart', '#btn-home']); await click('#btn-resume');
-      await done('match-win', true); await click('#btn-menu');
+      await done('match-win', true);
+      // the longest thing the big button ever says
+      for (const l of ['친구가 전장 고르는 중…', '다음 판 · 2P가 전장 고르기']) { await page.evaluate((l) => { const e = document.querySelector('#again-label'); e.textContent = l; e.classList.add('long'); }, l); await look('match-win-long', ['#btn-again', '#btn-menu', '#btn-card']); }
+      await click('#btn-menu');
     };
     // three phones at a time: each is a light 2D page
     for (let i = 0; i < SIZES.length; i += 3) await Promise.all(SIZES.slice(i, i + 3).map(one));

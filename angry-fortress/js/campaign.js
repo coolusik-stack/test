@@ -39,7 +39,7 @@ export const STAGES = [
   { id: 'autumn-overhang', season: 'autumn', theme: 'overhang', foe: '벼랑 처마 망꾼', difficulty: 'sharp', wind: 'normal', goal: 'drop', look: { hat: 'pinecone', cart: 'leaf' } },
   { id: 'autumn-cliffs', season: 'autumn', theme: 'cliffs', foe: '벼랑 선반 바위타기', difficulty: 'sharp', wind: 'normal', goal: 'drop', look: { who: 'dart', hat: 'acorn', cart: 'leaf' } },
   { id: 'autumn-well', rule: 'five', season: 'autumn', theme: 'well', foe: '낙엽 우물 두레박', difficulty: 'normal', wind: 'off', goal: 'hits3', look: { hat: 'pinecone', trail: 'leaf' } },
-  { id: 'autumn-3', rule: 'hail', season: 'autumn', theme: 'pine', foe: '소나무 절벽 대장 솔바람', difficulty: 'sharp', wind: 'normal', goal: 'fall', look: { who: 'tori', hat: 'pinecone', cart: 'leaf', trail: 'leaf' } },
+  { id: 'autumn-3', rule: 'hail', season: 'autumn', theme: 'pine', foe: '소나무 절벽 대장 솔바람', difficulty: 'normal', wind: 'normal', goal: 'fall', look: { who: 'tori', hat: 'pinecone', cart: 'leaf', trail: 'leaf' } },
   { id: 'winter-1', season: 'winter', theme: 'snowcliff', foe: '살얼음 썰매꾼', difficulty: 'sharp', wind: 'normal', goal: 'shots8', look: { who: 'dart', hat: 'pinecone', cart: 'sky' } },
   { id: 'winter-2', rule: 'kkangs', season: 'winter', theme: 'igloo', foe: '이글루 파수꾼', difficulty: 'hard', wind: 'normal', goal: 'hp80', look: { hat: 'mushroom', cart: 'sky', trail: 'star' } },
   { id: 'winter-icecave', season: 'winter', theme: 'icecave', foe: '고드름 동굴지기', difficulty: 'sharp', wind: 'off', goal: 'acorn', look: { who: 'dart', hat: 'mushroom', cart: 'sky', trail: 'star' } },

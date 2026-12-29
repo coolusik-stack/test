@@ -1096,6 +1096,7 @@ function showResult(r) {
   }
   $('#daily-row').hidden = !day;
   if (day) $('#daily-row').textContent = `${Day.row(r.daily.shots)}  ${day.streak > 1 ? `🔥 ${day.streak}일 연속` : `최고 ${day.best}점`}`;
+  $('#again-label').classList.toggle('long', $('#again-label').textContent.length > 7);
   const wk = $('#daily-week');
   wk.hidden = !day;
   if (day) wk.innerHTML = Day.week(r.daily.key).map((d) => `<li${d.score ? ' class="on"' : ''}>${d.day}</li>`).join('');

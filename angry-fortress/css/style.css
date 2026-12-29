@@ -811,7 +811,10 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .result-panel { overflow: hidden; }
 .result-panel > .menu-row { flex: none; flex-wrap: nowrap; align-self: stretch; padding-bottom: 4px; }
 .result-panel > .menu-row .btn { white-space: nowrap; }
-.result-panel > .menu-row #btn-again { flex: 1 0 auto; }
+.result-panel > .menu-row #btn-again { flex: 1 1 0; min-width: 0; padding-inline: 0.5em; }
+.result-panel > .menu-row #again-label { white-space: normal; line-height: 1.12; text-wrap: balance; }
+.result-panel > .menu-row #again-label.long { font-size: 14px; }
+.result-panel > .menu-row > .btn:not(#btn-again) { flex: none; }
 .result-body { align-self: stretch; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .result-body > * { flex: none; }
 .result-body > p { margin: 0; }

@@ -200,7 +200,9 @@ export class Director {
       return { ...w, dist: far, t: 0.3 };
     }
     const mine = !p.isAI && !p.remote; // a person on this phone is shooting
-    const me = mine ? p : q.isAI || q.remote ? p : q; // whose side we stand on
+    // whose side we stand on: the shooter's if a person is lining up, on this phone or the friend's (you
+    // watch them pull, with yourself small at the far end); our own while the CPU does
+    const me = mine || p.remote ? p : q.isAI || q.remote ? p : q;
     const you = me === p ? q : p;
     const a = at(me), b = you && !(you.dead && you.fell) ? at(you) : { x: a.x + 18 * (me.facing || 1), y: a.y };
     const f = Math.sign(b.x - a.x) || me.facing || 1;
@@ -209,7 +211,7 @@ export class Director {
     const rise = clamp((b.y - a.y) / Math.max(12, Math.abs(b.x - a.x)), -0.4, 0.4);
     const pitch = clamp(0.2 - rise * 0.35 + 0.07 * portrait, 0.1, 0.34);
     // turn round behind the shoulder only as far as the shooter needs to look big enough
-    const want = (mine ? 0.2 : 0.155) * (1 - 0.45 * portrait), first = mine ? 0.34 : 0.16, last = mine ? 0.85 + 0.42 * portrait : 0.5 + 0.4 * portrait;
+    const want = (mine || p.remote ? 0.2 : 0.155) * (1 - 0.45 * portrait), first = mine ? 0.34 : 0.16, last = mine ? 0.85 + 0.42 * portrait : 0.5 + 0.4 * portrait;
     let best = null;
     for (let yaw = first; yaw <= last + 0.001; yaw += 0.085) {
       best = this.fit(pts, yaw * f, pitch, fov, vw, vh, { lift: 0.18 });
