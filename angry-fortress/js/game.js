@@ -455,7 +455,7 @@ export class Game {
     if (dmg >= 1.5) this._hap(this.isMine(p) ? 'hurt' : 'hit', dmg);
     p.hp -= dmg;
     p.took += dmg;
-    if (p.took >= KKANG_AT && !p.kk && p.hp > 0.01 && !this.opts.calm) { p.kk = 1; this.emit('hud'); }
+    this._kkangReady(p);
     p.dmgAcc += dmg;
     if (p.dmgT <= 0) p.dmgT = 0.07;
     p.hurtT = Math.max(p.hurtT, clamp(dmg / 20, 0.4, 1));
@@ -483,13 +483,19 @@ export class Game {
     if (p.hp <= 0.01) this._kill(p, false);
   }
 
+  // 깡 샷 charges with the damage taken, but not before the first two rounds are over.
+  _kkangReady(p) {
+    if (p.took >= KKANG_AT && !p.kk && p.hp > 0.01 && this.turnNo >= FIRM.turns - 1 && !this.opts.calm) { p.kk = 1; this.emit('hud'); }
+  }
+
   // How a hit lands, by weight: the world holds its breath for 50, 90 or 130 ms, the cart rocks back,
   // and bits come off it.
   _blow(p, dmg, attacker) {
     if (dmg < 3) return;
     const pos = p.body.getPosition(), from = attacker && attacker !== p ? attacker.body.getPosition().x : pos.x - p.facing;
     const k = clamp(dmg / 28, 0.15, 1), dir = Math.sign(pos.x - from) || 1;
-    p.rock = { dir, k: Math.max(k, p.rock && this.time - p.rock.t < 0.2 ? p.rock.k : 0), t: this.time };
+    const fresh = p.rock && this.time - p.rock.t < 0.2 ? p.rock.dmg : 0; // (several bits of one hit add up)
+    p.rock = { dir, k: Math.max(k, fresh ? p.rock.k : 0), dmg: dmg + fresh, t: this.time };
     if (dmg >= 6 && !this.silent) {
       const hold = dmg >= 25 ? 0.13 : dmg >= 15 ? 0.09 : 0.05;
       if (this.time - (this._heldAt ?? -9) > 0.4) { this.freezeT = hold; this._heldAt = this.time; }
@@ -585,7 +591,9 @@ export class Game {
   // The roots of the home trees hold the ground by the two starts together for the first five turns:
   // nobody is dropped into the clouds before they have had a say in the match.
   _firm(x) {
-    return this.turnNo <= FIRM.turns && !this.daily && this.land.bases.some((b) => Math.abs(b - x) < FIRM.reach) ? FIRM.k : 1;
+    if (this.turnNo > FIRM.turns || this.daily) return 1;
+    // ... and the ground right under them, wherever they have rolled to meanwhile
+    return this.land.bases.some((b) => Math.abs(b - x) < FIRM.reach) || this.players.some((p) => Math.abs(p.body.getPosition().x - x) < 2.4) ? FIRM.k : 1;
   }
 
   // ------------------------------------------------------------------ explosions
@@ -648,7 +656,7 @@ export class Game {
         const dx = pos.x - x, dy = pos.y - y + 0.6;
         const l = Math.hypot(dx, dy) || 1;
         const m = p.body.getMass();
-        const kb = this.event === 'rain' ? 0.3 : 0.14; // wet ground: carts slide much further
+        const kb = (this.event === 'rain' ? 0.3 : 0.14) * this._firm(pos.x); // wet ground: carts slide much further
         p.body.applyLinearImpulse(V((dx / l) * push * kb * k * m, (dy / l) * push * kb * k * m + 1.5 * k * m), p.body.getPosition(), true);
       }
     }
@@ -743,6 +751,13 @@ export class Game {
     this._wakeAround(x, y0 - depth / 2, depth + 2);
   }
 
+  // Is there another floor under the one at this height, or only cloud?
+  _floorBelow(x, y) {
+    const t = this.terrain.thicknessBelow(x, y + 0.05, 0.5, 12);
+    for (let v = y - t - 0.6; v > WORLD.SEA; v -= 0.4) if (this.terrain.solid(x, v)) return true;
+    return false;
+  }
+
   // Captains already standing on a cracked crust (thinner than CRUMBLE) near a hit. Checked before
   // the hit digs anything, so ground only gives way once it has had a turn to show its cracks.
   _weakFooting(x, y, reach, limit = CRUMBLE) {
@@ -750,6 +765,7 @@ export class Game {
     for (const p of this.players) {
       if (p.dead) continue;
       const pos = p.body.getPosition();
+      if (this._firm(pos.x) < 1 && !this._floorBelow(pos.x, pos.y - CART_R)) continue; // held by the roots: only a floor further down would do
       if (Math.abs(pos.x - x) > reach || Math.abs(pos.y - y) > reach + 1.5) continue;
       const t = this.terrain.thicknessBelow(pos.x, pos.y - CART_R + 0.05, 0.5);
       if (t > 0 && t < limit) out.push(p);
@@ -952,6 +968,7 @@ export class Game {
     const eventFirst = this.events.onTurnStart(this.turnNo); // gust, wet carts, the drop; true = the boar runs now
     if (!this.daily) this._spotReward(p);
     if (this.rule && this.rule.turn) this.rule.turn(this, p);
+    for (const q of this.players) this._kkangReady(q);
     if (Math.abs(this.wind - prev) >= 3) this._sfx('wind', { vol: 0.6 });
     p.stamina = STAMINA;
     p.moveDir = p.sideDir = 0;
@@ -1899,7 +1916,7 @@ export class Game {
         else if (!p.moveDir) done = true; // braked at a cliff
         if (Math.abs(pos.x - m.lastX) < 0.01) m.still += dt; else m.still = 0;
         m.lastX = pos.x;
-        if (m.still > 0.7) done = true;
+        if (m.still > 0.4) done = true;
         if (done) {
           p.moveDir = p.sideDir = 0;
           this.aiMove = null;
@@ -1917,7 +1934,7 @@ export class Game {
         if (Math.abs(vx) > 0.2) p.facing = vx > 0 ? 1 : -1;
         this.aim = { ai: true, power: plan.power * ease, angle: plan.angle };
         this._stretch(this.aim.power);
-        if (this.stateT > 0.95) {
+        if (this.stateT > 0.9) {
           this.state = 'aim'; // launch requires aim state
           this.launch(plan.power, plan.angle);
           this.aiAbilityAt = plan.abilityAt;

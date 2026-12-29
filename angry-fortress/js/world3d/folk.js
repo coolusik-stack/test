@@ -17,6 +17,7 @@ const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), A = V(), B = V(),
 export class Squirrel {
   constructor(who, team, hat, { shadows = true } = {}) {
     const src = lib.folk[who] || lib.folk.tori;
+    this.who = lib.folk[who] ? who : 'tori';
     this.root = clone(src.scene);
     this.bones = {};
     this.root.traverse((o) => {
@@ -59,11 +60,13 @@ export class Squirrel {
     for (const a of [0.75, -0.75]) { const b = new THREE.Mesh((lib.geo.strip ||= new THREE.BoxGeometry(0.34, 0.115, 0.035)), pad); b.rotation.z = a; this.plaster.add(b); }
     const dot = new THREE.Mesh((lib.geo.stripMid ||= new THREE.BoxGeometry(0.12, 0.12, 0.05)), white);
     this.plaster.add(dot);
+    this.plaster.scale.setScalar(1.5);
     this.plaster.applyMatrix4(new THREE.Matrix4().makeRotationY(0.85).setPosition(0.43, 0.83, 0.37).premultiply(toHead));
     this.head.add(this.plaster);
-    this.wrap = wear(lib.geo.band, HAT_X - 0.01, HAT_Y - 0.13, grow * 1.07);
+    this.wrap = wear(lib.geo.band, HAT_X - 0.01, HAT_Y - 0.06, grow * 1.09);
     this.wrap.material = white;
     this.wrap.rotateX(0.16);
+    this.wrap.scale.y *= 2.6; // a big one, to be seen from across the island
     this.hatAt = { p: this.hat.position.clone(), q: this.hat.quaternion.clone() };
     this.hurt(0);
     this.gaze = { yaw: 0, pitch: 0 };
@@ -80,7 +83,8 @@ export class Squirrel {
     this.wrap.visible = band >= 2;
     this.hat.position.copy(this.hatAt.p);
     this.hat.quaternion.copy(this.hatAt.q);
-    if (band >= 2) { this.hat.rotateX(0.34); this.hat.rotateZ(-0.12); this.hat.position.y += 0.05; }
+    if (band >= 1) { this.hat.rotateX(band >= 2 ? 0.5 : 0.3); this.hat.rotateZ(band >= 2 ? -0.24 : -0.16); this.hat.position.y += band >= 2 ? 0.3 : 0.05; }
+    this.hatAt.y = this.hat.position.y;
   }
 
   act(name) {
@@ -186,6 +190,12 @@ export function cartOf(id, into) {
   return { wheels, sling: part('sling') };
 }
 
+// a ragged gap where a board was
+function holeShape() {
+  const s = new THREE.Shape([[-0.13, -0.26], [-0.02, -0.21], [0.08, -0.28], [0.13, -0.2], [0.11, 0.02], [0.14, 0.2], [0.04, 0.26], [-0.03, 0.2], [-0.12, 0.27], [-0.1, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ShapeGeometry(s);
+}
+
 class Captain {
   constructor(p, folk) {
     this.p = p;
@@ -207,6 +217,19 @@ class Captain {
       this.cart.add(g);
       return g;
     });
+    // a plank gone from its side, hanging by one nail; the other side's the same
+    const hole = (lib.mat.hole ||= new THREE.MeshStandardMaterial({ color: '#24130b', roughness: 1 })), raw = (lib.mat.rawWood ||= new THREE.MeshStandardMaterial({ color: '#f0c888', roughness: 0.85 }));
+    this.loose = new THREE.Group();
+    for (const z of [0.5, -0.5]) {
+      const h = new THREE.Mesh((lib.geo.plankHole ||= holeShape()), hole), b = new THREE.Mesh((lib.geo.plank ||= new THREE.BoxGeometry(0.15, 0.56, 0.06)), raw);
+      h.position.set(0.1, -0.08, z * 1.075);
+      if (z < 0) h.rotation.y = Math.PI;
+      b.position.set(0.3, -0.24, z * 1.22);
+      b.rotation.z = 0.75;
+      b.castShadow = true;
+      this.loose.add(h, b);
+    }
+    this.cart.add(this.loose);
     this.s.root.scale.setScalar(0.95);
     this.tilt.add(this.s.root);
     // rubber bands and the leather pouch
@@ -235,6 +258,7 @@ class Captain {
     if (this.s.now === 'hit' && p.hurtT > 0.02) return ['hit', 1.1];
     if (this.pull > 0.03) return ['aim', 1];
     if (this.fireT > 0) return ['fire', 1.15];
+    if (this.winT > 0) { const t = this.winT % 2.1, w = this.s.who; return w === 'bambo' && t > 1.05 ? ['flex', 1.2] : w === 'dart' && t > 1.24 ? ['salute', 1.3] : ['cheer', 1.5]; }
     if (g.over) return p.mood === 'happy' ? ['cheer', 1] : ['sad', 1];
     if (p.moving) return ['drive', 1.3];
     if (p.mood === 'happy') return ['cheer', 0.9];
@@ -273,10 +297,26 @@ class Captain {
     this.lean = damp(this.lean, a, 9, dt);
     this.tilt.rotation.z = this.lean * f;
     // knocked by a hit: back on its wheels' heels, then a couple of smaller rocks
+    // By weight: a light one only makes it duck; a good one has the cart up on two wheels; a big one
+    // throws cart and all off the ground, hat in the air.
     const R = p.rock, age = R ? g.time - R.t : 9;
-    if (age < 1.1) this.tilt.rotation.z -= R.dir * f * R.k * 0.62 * Math.exp(-age * 4.2) * Math.cos(age * 13) * Math.min(1, age * 22);
+    this.lift = 0;
+    this.pop = 0;
+    if (age < 1.3 && !p.dead) {
+      const D = R.dmg, side = -R.dir * f;
+      if (D < 13) { this.tilt.rotation.z += side * 0.09 * Math.exp(-age * 6) * Math.cos(age * 16); this.root.scale.y *= 1 - 0.13 * Math.exp(-age * 7); }
+      else {
+        const big = D >= 24, T = big ? 0.85 : 0.6, u = clamp(age / T, 0, 1), up = Math.sin(u * Math.PI);
+        this.tilt.rotation.z += side * ((big ? 0.42 : 0.52) * up + (u >= 1 ? 0.1 * Math.exp(-(age - T) * 7) * -Math.cos((age - T) * 20) : 0));
+        this.lift = big ? 0.95 * up : 0.62 * Math.abs(Math.sin(0.52 * up)); // (two wheels stay down)
+        if (big) this.pop = 1.05 * Math.sin(clamp(age / 0.95, 0, 1) * Math.PI);
+        if (u >= 1 && this.landed !== R.t) { this.landed = R.t; this.squash = Math.max(this.squash, big ? 0.95 : 0.5); g.fx.burst(q.x, q.y - CART_R, 'dust', big ? 9 : 4, { speed: 2.6, z: p.z }); }
+      }
+    }
+    s.hat.position.y = s.hatAt.y + this.pop;
+    s.hat.rotation.y = this.pop * 1.6;
     this._thrown(dt, q, f);
-    if (p.moving) this.tilt.position.y = Math.abs(Math.sin(g.time * 13)) * 0.035; else this.tilt.position.y = damp(this.tilt.position.y, 0, 10, dt);
+    if (this.lift) this.tilt.position.y = this.lift; else if (p.moving) this.tilt.position.y = Math.abs(Math.sin(g.time * 13)) * 0.035; else this.tilt.position.y = damp(this.tilt.position.y, 0, 10, dt);
     for (const w of this.wheels) w.rotation.z = -p.wheel * f;
     // aiming
     const mine = p === g.players[g.turn];
@@ -288,13 +328,17 @@ class Captain {
     this.twang = damp(this.twang, 0, 3.2, dt);
     const band = p.hp > 66 ? 0 : p.hp > 33 ? 1 : 2;
     s.hurt(band);
+    this.loose.visible = band >= 1;
+    if (band === 2 && !p.dead) this.wheels.forEach((w, i) => { w.rotation.x = (i % 2 ? 1 : -1) * (0.2 + 0.07 * Math.sin(p.wheel * 2 + i)); }); // knock-kneed
     this.scars[0].visible = band >= 1;
     this.scars[1].visible = band >= 2;
-    if (band === 2 && !p.dead && !g.opts.pose && Math.random() < dt * 1.6) g.fx.burst(q.x - f * 0.5, q.y + 0.3, 'dust', 1, { speed: 0.7, z: p.z - 0.3, color: 'rgba(96,86,80,0.75)' });
+    if (band === 2 && !p.dead && !g.opts.pose && Math.random() < dt * 3) g.fx.burst(q.x - f * 0.7, q.y + 0.2, 'dust', 1, { speed: 0.9, dir: Math.PI / 2, spread: 0.12, z: p.z - 0.95, color: 'rgba(88,78,74,0.8)' });
     const [move, speed] = this.mood(g);
     s.play(move, move === 'aim' ? 0.12 : move === 'fire' || move === 'hit' ? 0.06 : 0.22, speed);
     s.update(dt);
-    s.root.rotation.y = damp(s.root.rotation.y, this.pull > 0.03 ? -0.3 : -0.8, 6, dt); // a little toward us
+    this.yaw = damp(this.yaw ?? -0.8, this.pull > 0.03 ? -0.3 : -0.8, 6, dt); // a little toward us
+    s.root.rotation.y = this.yaw;
+    this._won(dt, f);
     // what it watches: the nut in the air, else the other side; sometimes us
     const live = g.projectiles.find((P) => !P.dead), o = g.players.find((w) => w !== p);
     let gx, gy;
@@ -304,6 +348,28 @@ class Captain {
     else s.look(3, 1.2, 5, dt);
     s.finish(this.folk.eye, this.pull > 0.03 ? 0.6 : 1);
     this._sling(aiming, f, q, dt);
+  }
+
+  // The winner's turn on the stage, two seconds round and round, each captain in their own way:
+  // 토리 leaps with a whole spin and lands fists up, 밤보 takes a slow backflip and flexes, 다트 bounces
+  // like a ball, then salutes.
+  _won(dt, f) {
+    const g = this.folk.g, p = this.p, s = this.s, F = g.finale;
+    const won = !p.dead && !g.opts.demo && (F ? F.winner === p && F.t >= 1.9 : g.over && g.winner === p);
+    if (p.dead) return;
+    if (!won) { if (this.winT) { this.winT = 0; s.root.position.set(-0.1, -0.1, 0); s.root.rotation.z = 0; } return; }
+    this.winT = (this.winT || 0) + dt;
+    const t = this.winT % 2.1, who = s.who, hop = (a, b, h) => { const u = (t - a) / (b - a); return u > 0 && u < 1 ? 4 * h * u * (1 - u) : 0; }, turn = (a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+    let y = 0, spin = 0, flip = 0, x = 0;
+    if (who === 'bambo') { y = hop(0.15, 1.05, 1.5); flip = Math.PI * 2 * turn(0.2, 1); x = 0.12 * Math.sin(this.winT * 9) * (t > 1.1 ? 1 : 0); }
+    else if (who === 'dart') { y = hop(0, 0.38, 0.7) + hop(0.38, 0.76, 0.95) + hop(0.76, 1.24, 1.25); spin = Math.PI * 4 * turn(0.76, 1.24); }
+    else { y = hop(0.1, 0.8, 1.35) + hop(0.95, 1.35, 0.55) + hop(1.35, 1.75, 0.55); spin = Math.PI * 2 * turn(0.14, 0.76); }
+    s.root.position.set(-0.1 + x, -0.1 + y, 0);
+    s.root.rotation.y = this.yaw + spin;
+    s.root.rotation.z = flip;
+    // the cart gives under every landing
+    if (this.winY > 0.05 && y <= 0.05) this.squash = 0.8;
+    this.winY = y;
   }
 
   // Knocked out: over the back of the cart in one somersault, down on the grass, seeing stars; the hat

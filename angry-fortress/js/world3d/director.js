@@ -27,6 +27,8 @@ function spring(s, to, t, dt) {
   s.v = to + (d + q) * e;
 }
 
+const SMALLEST = 0.118; // a captain's share of the screen's height, at the least, while pulling
+
 export class Director {
   constructor(game, land) {
     this.g = game;
@@ -188,7 +190,11 @@ export class Director {
     if (pulling && this.hold && this.hold.turn === g.turnNo) {
       // from the same side, only further back: as far as it takes to see the whole dotted arc
       const h = this.hold, G = g.guidePoints(p), top = G && G.pts.length ? G.pts.map(([x, y, z]) => [x, y + 0.5, z]) : [];
-      const w = top.length ? this.fit([...h.pts, ...top], h.shot.yaw, h.shot.pitch, h.shot.fov, vw, vh, { lift: 0.18, tight: 'pull' }) : h.shot;
+      // ... but never so far that the shooter turns into a speck: past that the arc's far end runs out of
+      // the top of the picture, its dots thinning away (fx.js)
+      const see = (n) => (n ? this.fit([...h.pts, ...top.slice(0, n)], h.shot.yaw, h.shot.pitch, h.shot.fov, vw, vh, { lift: 0.18, tight: 'pull' }) : h.shot), a = p.body.getPosition();
+      let n = top.length, w = see(n);
+      if (vw > vh) while (n > 4 && this.size(w, a.x, a.y, p.z) < SMALLEST) w = see(--n);
       const far = Math.max(w.dist, h.shot.dist * (1 + 0.035 * g.aim.power));
       return { ...w, dist: far, t: 0.3 };
     }

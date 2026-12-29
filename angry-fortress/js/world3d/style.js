@@ -85,6 +85,8 @@ export function foliage(map, cell, dark, light, { sway = 0.06, grass = false, ro
           transformed.xz += uShake * hk * vec2( sin( uTime * 43.0 + ph * 3.0 ), cos( uTime * 37.0 + ph * 5.0 ) ) * 0.16;
         }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDark, uLight; uniform float uFade;')
+      // needles and leaf tips finer than a pixel: read a softer copy of the picture, so edges are edges and not sparkle
+      .replace('#include <map_fragment>', `vec4 leafT = texture2D( map, vMapUv, ${cell === 'pine' ? '1.6' : grass ? '0.0' : '0.7'} ); diffuseColor *= leafT;`)
       .replace('#include <color_fragment>', `
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), 0.3 );
         #if defined( USE_INSTANCING_COLOR )

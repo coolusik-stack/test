@@ -232,7 +232,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
       let abilityAt = null;
       if (hit.kind === 'self') dmg = -40;
       else if (type === 'acorn') {
-        if (hit.kind === 'enemy') dmg = 28;
+        if (hit.kind === 'enemy') dmg = 28.5 - Math.min(1, d) * 0.8; // the middle of the cart, not a graze
         else if (hit.kind === 'terrain' || hit.kind === 'block') dmg = d < 1.8 ? 12 * (1 - d / 1.8) : 0;
         if (hit.kind === 'terrain' && d < 4) {
           const sp = Math.hypot(hit.vx, hit.vy) || 1;
@@ -246,7 +246,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           if (hit.kind === 'terrain' && d < 5) dmg += digScore([[hit.x, hit.y, AMMO.burr.blast.crater]]);
           abilityAt = Math.max(0.1, hit.t - H * 2);
         }
-        dmg -= 4.4; // save bombs for when they matter
+        dmg -= (game.turnNo >> 1) % 2 ? 3.4 : 4.6; // save bombs for when they matter (and mix them with the pine nuts, which hit as hard)
       } else if (type === 'pinenut') {
         // the first moment on the way at which a straight dash would reach them
         let x = rest.x, y = rest.y, vx = vx0, vy = vy0;

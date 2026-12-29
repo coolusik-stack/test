@@ -57,10 +57,10 @@ export const HIT_CAP = 30;
 
 // 깡 샷: once a match, a captain who has taken this much gets one much heavier shot, when they choose.
 export const FIRM = { turns: 5, reach: 3.6, k: 0.6 }; // the home trees' roots hold the ground by the starts for five turns (so whoever shot second digs first): digging there counts 60%
-export const HOLLOW = 1.5; // a walnut that leaves a captain on less ground than this brings it down at once
+export const HOLLOW = 1.45; // a walnut that leaves a captain on less ground than this brings it down at once
 export const DENT_THIN = 1.5; // a plain dent in ground already thin (THIN_GROUND) is this much wider
-export const KKANG_AT = 45;
-export const KKANG = { hit: 1.4, cap: 1.45, blast: 1.4, r: 1.25, crater: 1.4, dent: 1.9, drill: 1.35 };
+export const KKANG_AT = 40;
+export const KKANG = { hit: 1.6, cap: 1.7, blast: 1.6, r: 1.3, crater: 1.6, dent: 2.1, drill: 1.35 };
 // The same nut, thrown with all the 깡 there is.
 export function kkangSpec(s) {
   const o = { ...s, hit: (s.hit ?? 1) * KKANG.hit, cap: KKANG.cap };

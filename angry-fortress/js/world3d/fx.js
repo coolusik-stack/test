@@ -3,7 +3,7 @@
 // a few that only the 3D world has: soil thrown out of a crater, the glow of windows, a blast's light.
 import * as THREE from '../../vendor/three.module.min.js';
 import { lib } from './assets.js';
-import { col, hash, mixc } from './style.js';
+import { col, hash, mixc, clamp } from './style.js';
 import { WORLD } from '../terrain.js';
 
 const CELLS = { glow: 8, disc: 9, star: 10, heart: 11, leaf: 12, streak: 13, ring: 14, bee: 15 };
@@ -228,8 +228,11 @@ export class Fx {
       if (G) {
         // cream dots with a dark rim, 12 to 7 pixels across from any distance: nothing in the weather looks like them
         const cam = this.cam, m = (2 * Math.tan((cam.fov * Math.PI) / 360)) / (g.cssH || 390);
+        const N = (this.ndc ||= new THREE.Vector3());
         G.pts.forEach(([x, y, z], i) => {
-          const s = (12 - 5 * (i / G.max)) * m * Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z);
+          const off = clamp((1.02 - N.set(x, y, z).project(cam).y) / 0.3, 0, 1); // thinning away toward the top edge
+          if (off <= 0.05) return;
+          const s = (0.35 + 0.65 * off) * (12 - 5 * (i / G.max)) * m * Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z);
           this.put(x, y, z + 0.02, s * 1.62, s * 1.62, 0, CELLS.disc, 0, this.rgb('#2e1a10'), 0.95);
           this.put(x, y, z + 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#fff0c4'), 1);
         });

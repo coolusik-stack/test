@@ -27,7 +27,7 @@ export default {
       out.five = [Object.values(g.players[0].ammo).join(), g.players[1].hp];
       for (const k in g.players[0].ammo) g.players[0].ammo[k] = 0; g.turn = 0; g._afterTurn(); out.fiveLost = g.over && g.winner.id === 1;
       // 깡 샷: after 50 taken, once, stronger, and carried in the snapshot
-      const shot = (arm) => { const w = mk({}); const p = w.players[0]; w._hurt(p, 55, null); const ready = p.kk; if (arm) w.toggleKkang(); const s = JSON.parse(JSON.stringify(w.snapshot())); w.loadSnapshot(s); const kk = p.kk; w._fire(0.8, 0.7); return { ready, kk, cap: w.lead.spec.cap || 1, after: p.kk }; };
+      const shot = (arm) => { const w = mk({}); w.turnNo = 5; const p = w.players[0]; w._hurt(p, 55, null); const ready = p.kk; if (arm) w.toggleKkang(); const s = JSON.parse(JSON.stringify(w.snapshot())); w.loadSnapshot(s); const kk = p.kk; w._fire(0.8, 0.7); return { ready, kk, cap: w.lead.spec.cap || 1, after: p.kk }; };
       out.kk = [shot(false), shot(true)];
       // the pine nut's dash goes through a plank and a thin bank, and ignores the wind
       const wall = (mat) => { const w = mk({}); const q = w.players[0].body.getPosition(); w.players[0].sel = 'pinenut'; for (const T of w.forest.trees) { w.world.destroyBody(T.body); T.body = null; T.dead = true; } for (let i = 0; i < 4; i++) w._makeBlock(mat, 'box', q.x + 5, q.y + 2 + i * 0.8, 0.5, 0.75); w._fire(0.7, 0.45); run(w, 0.12); w.activateAbility(); run(w, 0.5); return w.lead ? w.lead.body.getPosition().x - q.x : 0; };
