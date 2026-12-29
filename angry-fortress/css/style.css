@@ -811,7 +811,7 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .result-panel { overflow: hidden; }
 .result-panel > .menu-row { flex: none; flex-wrap: nowrap; align-self: stretch; padding-bottom: 4px; }
 .result-panel > .menu-row .btn { white-space: nowrap; }
-.result-panel > .menu-row #btn-again { flex: 1; min-width: 0; }
+.result-panel > .menu-row #btn-again { flex: 1 0 auto; }
 .result-body { align-self: stretch; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .result-body > * { flex: none; }
 .result-body > p { margin: 0; }
@@ -1427,4 +1427,9 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   .stage-panel { padding-block: 10px; gap: 8px; }
   .stage-panel .stage-head canvas { width: 66px; height: 66px; }
   .stage-panel .goals { padding-block: 5px; gap: 2px; }
+}
+@media (max-width: 760px) {
+  .result-panel > .menu-row { gap: 8px; }
+  .result-panel > .menu-row .btn { font-size: 16px; padding-inline: 0.8em; }
+  .result-panel > .menu-row .btn-icon { min-width: 46px; padding-inline: 0.4em; }
 }

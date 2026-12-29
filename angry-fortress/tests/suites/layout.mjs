@@ -24,6 +24,12 @@ export default {
             return b.width > 0 && b.left >= x0 - 1 && b.right <= x1 + 1 && b.top >= y0 - 1 && b.bottom <= y1 + 1 || `${Math.round(b.left)}–${Math.round(b.right)} × ${Math.round(b.top)}–${Math.round(b.bottom)}`;
           };
           for (const s of need) { const el = scr.querySelector(s); const r = el ? inside(el) : 'missing'; if (r !== true) out.push(`${s} ${r}`); }
+          for (const b of scr.querySelectorAll('.btn, .seg button, .tgl')) { // nothing spills out of its own button
+            if (!b.offsetParent) continue;
+            const o = b.getBoundingClientRect();
+            const r = document.createRange(); r.selectNodeContents(b);
+            for (const q of r.getClientRects()) if (q.width > 1 && (q.left < o.left - 1 || q.right > o.right + 1)) { out.push(`"${b.textContent.trim()}" spills out of its button`); break; }
+          }
           const walk = document.createTreeWalker(scr, NodeFilter.SHOW_TEXT);
           for (let n; (n = walk.nextNode());) {
             const p = n.parentElement;
