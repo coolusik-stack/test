@@ -872,7 +872,7 @@ export class Game {
     this.shotTargetHp = target.hp;
     { const q = target.body.getPosition(); this.shotFooting = { t: this.terrain.thicknessBelow(q.x, q.y - CART_R + 0.05, 0.5), y: q.y }; }
     this.shotMinD = 99;
-    this.nearMissShown = false;
+    this.nearMissShown = this.missPending = false;
     this.killcam = null;
     this.killcamUsed = false;
     p.stats.shots++;
@@ -1999,6 +1999,12 @@ export class Game {
           maxV = Math.max(maxV, Math.hypot(v.x, v.y));
         }
         this.calmT = maxV < 0.35 ? (this.calmT || 0) + dt : 0;
+        if (this.shotFooting && (this.calmT > 0.18 || this.stateT > 4)) {
+          const dug = this._checkDug();
+          if (!dug && this.missPending) { this.nearMissShown = false; this._checkNearMiss(true); }
+          this.missPending = false;
+          if (dug) this.stateT = Math.min(this.stateT, 0.2); // a moment to read it
+        }
         if (this.projectiles.length) this.setState('flight');
         else if ((this.calmT > 0.45 && this.stateT > 0.6) || this.stateT > 4.5) {
           this.calmT = 0;
@@ -2182,10 +2188,13 @@ export class Game {
     this.shotFooting = null;
     if (!was || !(was.t > 0) || p.dead || p.falling || this.silent) return false;
     const q = p.body.getPosition(), t = this.terrain.thicknessBelow(q.x, q.y - CART_R + 0.05, 0.5);
-    if (was.t - t < DUG && !(was.y - q.y > 1.2 && this._floorBelow(q.x, q.y))) return false;
+    const fell = was.y - q.y > 1.2 && this._floorBelow(q.x, q.y);
+    if (was.t - t < DUG && !fell) return false;
+    // the words agree with the foot in the corner (main.js): in danger only once the ground is cracked
+    const thin = t < THIN_GROUND;
     this.nearMissShown = true;
-    this._tally('dug', this.players[this.turn]);
-    this.fx.text(q.x, q.y + 2.9, '발밑이 위태!', '#ffb02e', 1.25, { life: 1.7 });
+    if (thin) this._tally('dug', this.players[this.turn]);
+    this.fx.text(q.x, q.y + 2.9, thin ? '발밑이 위태!' : '땅이 움푹!', thin ? '#ffb02e' : '#ffe9c0', thin ? 1.25 : 1.05, { life: 1.7 });
     this.fx.burst(q.x, q.y - CART_R - 0.2, 'dirt', 8, { speed: 3, color: this.theme.ground.dirtDark });
     this.crew?.react(this.players[this.turn], 'hit');
     this._sfx('crack', { vol: 1, pitch: 0.8 });
@@ -2196,9 +2205,9 @@ export class Game {
   }
 
   _checkNearMiss(landed) {
-    if (landed && this._checkDug()) return;
+    if (landed && this.shotFooting && this.shotType && AMMO[this.shotType].blast) { this.missPending = true; return; } // a digger: judged once they stand still
     // a digger passing by may only be on its way down: wait and see what it does to the ground
-    if (!landed && this.lead && (this.lead.spec.drill || this.lead.spec.blast)) return;
+    if (!landed && this.shotType && AMMO[this.shotType].blast) return;
     if (this.nearMissShown || this.silent || (this.shotMinD ?? 99) > 1.7) return;
     const target = this.players[1 - this.turn];
     if (target.dead || target.hp < (this.shotTargetHp ?? 0) - 0.5) return;

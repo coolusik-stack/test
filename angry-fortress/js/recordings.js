@@ -5,9 +5,9 @@ const BASE = new URL('../assets/audio/', import.meta.url).href;
 // where each effect sits on the sheet: [start, length], seconds; then how loud it plays
 const SHEET = {
   launch: [0.1, 0.75, 1], nut_hit: [0.97, 0.305, 1.05], explode_big: [1.395, 2.3, 1.25], explode_small: [3.815, 1.0, 1.05], break_wood: [4.935, 0.74, 0.9],
-  break_stone: [5.795, 1.1, 0.95], timber: [7.015, 2.7, 1.1], boing: [9.835, 0.8, 0.95], drill: [10.755, 1.5, 0.9], boar: [12.375, 2.6, 1.05], thud: [15.095, 0.4, 1],
+  break_stone: [5.795, 1.1, 0.78], timber: [7.015, 2.7, 1.1], boing: [9.835, 0.8, 0.95], drill: [10.755, 1.5, 0.9], boar: [12.375, 2.6, 1.05], thud: [15.095, 0.4, 1],
   dash: [15.615, 0.8, 0.85], squeak_hurt: [16.535, 0.7, 0.75], squeak_ko: [17.3549, 1.6, 0.8], chitter: [19.0749, 0.55, 0.5], fall: [19.7449, 2.2, 0.8], cheer: [22.0649, 1.4, 0.7],
-  rustle: [23.5849, 0.7, 0.55], crack: [24.4049, 0.51, 0.75], poof: [25.0349, 1.1, 0.7], pickup: [26.2549, 1.0, 0.8], buzz: [27.3749, 1.9, 0.7], land: [29.3949, 0.5, 0.95],
+  rustle: [23.5849, 0.7, 0.55], crack: [24.4049, 0.51, 0.82], poof: [25.0349, 1.1, 0.7], pickup: [26.2549, 1.0, 0.8], buzz: [27.3749, 1.9, 0.7], land: [29.3949, 0.5, 0.95],
   hit_wood: [30.0149, 0.485, 0.9], gasp: [30.6199, 1.35, 0.6],
 };
 // more takes of the ones heard most, taken in turn so the same sound never comes twice running

@@ -35,14 +35,19 @@ export default {
       // the K.O. scene runs its course, and a tap cuts it short
       const ko = (tap) => { let over = 0; const w = mk({ on: (e) => { if (e === 'over') over = w.time; } }); w._fire(0.6, 0.9); run(w, 0.2); w._hurt(w.players[1], 200, w.players[0]); const t0 = w.time; if (tap) { run(w, 1.2); w.pointerDown(1, 5, 5); } run(w, 25, () => over); return { took: over - t0, happy: w.players[0].mood }; };
       out.ko = [ko(false), ko(true)];
-      // digging tells the truth: a walnut into the ground beside them, on turns 1, 3 and 7 of six maps
-      out.dig = [];
-      for (const theme of ['oak', 'maple', 'pine', 'aurora', 'sunflower', 'ginkgo']) for (const n of [1, 3, 7]) {
+      // digging tells the truth: walnuts and burrs put down at five places about them, on turns 1 and 7 of
+      // six maps. What is said has to agree with the foot in the corner (cracked under 2.5 m) once all is still
+      const { THIN_GROUND, DUG } = await import('./js/config.js');
+      out.dig = []; out.digN = {};
+      for (const theme of ['oak', 'maple', 'pine', 'aurora', 'sunflower', 'ginkgo']) for (const n of [1, 7]) for (const nut of ['walnut', 'burr']) for (const off of [-2.2, -1.5, 0, 1.5, 2.2]) {
         const w = mk({ theme }), says = [], T = w.fx.text; w.fx.text = (x, y, s, ...a) => { says.push(s); return T.call(w.fx, x, y, s, ...a); };
-        let snapped = false; w.emit = ((e) => (k, d) => { if (k === 'roots') snapped = true; return e.call(w, k, d); })(w.emit);
-        w.turnNo = n; w.turn = 0; const q = w.players[1].body.getPosition(), x = q.x - 1.5, y = q.y;
-        w.players[0].sel = 'walnut'; w.launch(0.6, 0.8); w.lead.body.setPosition(planck.Vec2(x, y + 5)); w.lead.body.setLinearVelocity(planck.Vec2(0, -2)); run(w, 0.1); w.activateAbility(); run(w, 12, () => w.state !== 'flight' && w.state !== 'settle');
-        out.dig.push({ theme, n, says: says.filter((s) => /위태|아깝다|우지끈/.test(s)), dead: w.players[1].dead || w.players[1].falling, hold: w.rootsHold, snapped });
+        w.turnNo = n; w.turn = 0; const p = w.players[1], q = p.body.getPosition(), x = q.x + off, y = q.y, t0 = w._footing(p).support;
+        w.players[0].sel = nut; w.launch(0.6, 0.8); w.lead.body.setPosition(planck.Vec2(x, y + 4)); w.lead.body.setLinearVelocity(planck.Vec2(0, -2)); run(w, 0.05); if (nut === 'walnut') w.activateAbility(); run(w, 14, () => w.state !== 'flight' && w.state !== 'settle');
+        if (p.dead || p.falling || w.over) continue;
+        const t = w._footing(p).support, lost = t0 - t, dy = y - p.body.getPosition().y, said = says.find((s) => /위태|움푹/.test(s)) || '-';
+        const right = lost >= DUG ? (t < THIN_GROUND ? /위태/ : /움푹/).test(said) : said === '-' || dy > 1.2;
+        out.digN[said] = (out.digN[said] || 0) + 1;
+        if (!right || (said !== '-' && says.includes('아깝다!'))) out.dig.push([theme, n, nut, off, t0, t, says.join('/')].join(' '));
       }
       // the day's range: the same twice over, on 40 dates
       out.days = [];
@@ -77,7 +82,8 @@ export default {
     t.check(r.kk[0].ready === 1 && r.kk[0].cap === 1 && r.kk[1].kk === 2 && r.kk[1].cap > 1.3 && r.kk[1].after === 3, `깡 샷: ${JSON.stringify(r.kk)}`);
     t.check(r.pierce[0] > 8 && r.pierce[0] > r.pierce[1] + 5, `pine nut: ${r.pierce.map((v) => v.toFixed(1))} m past wood and stone`);
     t.check(r.ko[0].took > 3.8 && r.ko[0].took < 9 && r.ko[0].happy === 'happy' && r.ko[1].took < r.ko[0].took - 0.8, `K.O. scene: ${JSON.stringify(r.ko)}`);
-    for (const d of r.dig) t.check(!d.says.includes('아깝다!') && (d.dead ? d.n === 7 : d.says.includes('발밑이 위태!')), `dug beside them on turn ${d.n} of ${d.theme}: ${JSON.stringify(d)}`);
+    t.check(!r.dig.length && r.digN['발밑이 위태!'] > 5 && r.digN['땅이 움푹!'] > 5, `what is said of the digging: ${JSON.stringify(r.digN)}; wrong: ${r.dig.slice(0, 6).join(' | ')}`);
+    t.note(`said of 120 digs: ${JSON.stringify(r.digN)}`);
     t.check(r.day.over && r.day.popped >= 5 && r.day.score > 500, `the day's range: ${JSON.stringify(r.day)}`);
     t.check(page.errors.length === 0, page.errors.join(' | '));
     t.note(`turns per special stage ${JSON.stringify(r.rules)} · ${r.maps} maps over 40 days · K.O. to result ${r.ko[0].took.toFixed(1)} s, ${r.ko[1].took.toFixed(1)} s when tapped`);

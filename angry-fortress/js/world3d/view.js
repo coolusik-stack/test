@@ -187,10 +187,11 @@ export class World3D {
 
   overlay(ctx, dpr, vw, vh) {
     const g = this.g;
+    this.tags = [];
     for (const p of g.players) {
       if (p.dead || g.finale || g.over || (g.state === 'intro' && g.opts.campaign)) continue;
       const q = p.body.getPosition();
-      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40, p.z);
+      this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, (at) => { this.tags.push({ x: at.x, y: at.y, w: 34, h: 9 }); g._drawTag(ctx, p); }, 40, p.z);
     }
     const a = g.aim, cur = g.players[g.turn];
     if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58, cur.z); }
@@ -204,6 +205,9 @@ export class World3D {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
+    const crate = g.events.drop && this.toScreen(g.events.drop.x, g.events.drop.showY);
+    if (crate && !crate.behind) this.tags.push({ x: crate.x, y: clamp(crate.y, 40, vh), w: 34, h: 44 });
+    const taken = this.tags; // nothing is written over a captain's tag, or over other words: each takes the next free row up
     for (const t of g.fx.texts) {
       const near = g.players.find((q) => { const a = q.body.getPosition(); return Math.abs(a.x - t.x) < 1.2 && t.y - a.y > 0 && t.y - a.y < 6; }); // a number over a captain
       const p = this.toScreen(t.x, t.y, near ? near.z : 0);
@@ -211,7 +215,12 @@ export class World3D {
       const k = t.life / t.max, pop = t.pop < 1 ? 0.6 + 0.6 * Math.sin(t.pop * Math.PI * 0.75) : 1, px = clamp(t.size * p.ppm, 17, 58) * pop;
       ctx.globalAlpha = Math.min(1, k * 3);
       ctx.font = `${Math.round(px)}px Jua, "Black Han Sans", system-ui, sans-serif`;
-      const w = ctx.measureText(t.str).width / 2 + 8, x = clamp(p.x, w, vw - w), y = clamp(p.y, (vw < vh ? 150 : Math.abs(x - vw / 2) < w + 90 ? 98 : 62) + px / 2, vh - 24); // clear of the bars at the top
+      const w = ctx.measureText(t.str).width / 2 + 8, x = clamp(p.x, w, vw - w), top = (vw < vh ? 150 : Math.abs(x - vw / 2) < w + 90 ? 98 : 62) + px / 2; // (clear of the bars up there)
+      let y = clamp(p.y, top, vh - 24);
+      const h = px * 0.56, hits = (yy) => taken.find((b) => Math.abs(b.x - x) < b.w + w && Math.abs(b.y - yy) < b.h + h);
+      for (let n = 0, b; n < 6 && (b = hits(y)); n++) y = b.y - b.h - h - 1;
+      if (y < top) { y = clamp(p.y, top, vh - 24); for (let n = 0, b; n < 8 && (b = hits(y)); n++) y = b.y + b.h + h + 1; } // no room above: below
+      taken.push({ x, y, w, h, s: t.str });
       ctx.lineWidth = Math.max(3, px * 0.18);
       ctx.strokeStyle = t.stroke;
       ctx.strokeText(t.str, x, y);

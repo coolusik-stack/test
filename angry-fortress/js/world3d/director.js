@@ -27,6 +27,7 @@ function spring(s, to, t, dt) {
   s.v = to + (d + q) * e;
 }
 
+const QUICK = 0.3; // your turn: back to the view with both of you in it, before you have found your finger
 const SMALLEST = 0.118; // a captain's share of the screen's height, at the least, while pulling
 
 export class Director {
@@ -217,7 +218,7 @@ export class Director {
       best = this.fit(pts, yaw * f, pitch, fov, vw, vh, { lift: 0.18 });
       if (this.size(best, a.x, a.y, za) >= want) break;
     }
-    const out = { ...best, t: g.state === 'intro' ? 0.95 : p.moving ? 0.4 : 0.72 };
+    const out = { ...best, t: g.state === 'intro' ? 0.95 : p.moving ? 0.4 : g.state === 'aim' && g.stateT < 1.4 ? QUICK : 0.72 };
     if (g.state === 'aim') this.hold = { shot: out, turn: g.turnNo, pts };
     return out;
   }

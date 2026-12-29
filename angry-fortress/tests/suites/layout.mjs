@@ -30,6 +30,12 @@ export default {
             const r = document.createRange(); r.selectNodeContents(b);
             for (const q of r.getClientRects()) if (q.width > 1 && (q.left < o.left - 1 || q.right > o.right + 1)) { out.push(`"${b.textContent.trim()}" spills out of its button`); break; }
           }
+          // the result is seen whole: no half rows, no cut-off reward
+          const rb = scr.querySelector('.result-body');
+          if (rb) {
+            const B = rb.getBoundingClientRect();
+            for (const e of rb.querySelectorAll(':scope > *, tr, li, .unlock-note > *')) { const q = e.getBoundingClientRect(); if (q.height && getComputedStyle(e).display !== 'none' && (q.bottom > B.bottom + 1 || q.top < B.top - 1)) { out.push(`${e.id || e.parentElement.id + ' ' + e.tagName} is cut off (${Math.round(q.top)}–${Math.round(q.bottom)} in ${Math.round(B.top)}–${Math.round(B.bottom)})`); break; } }
+          }
           const walk = document.createTreeWalker(scr, NodeFilter.SHOW_TEXT);
           for (let n; (n = walk.nextNode());) {
             const p = n.parentElement;
@@ -48,7 +54,7 @@ export default {
         if (bad.length) await t.shot(page, `${w}-${name}`);
       };
       const click = (s) => page.evaluate((s) => document.querySelector(s).click(), s);
-      const live = (id, on) => page.evaluate(([id, on]) => document.getElementById(id).classList.toggle('live', on), [id, on]);
+      const live = (id, on) => page.evaluate(([id, on]) => { document.getElementById(id).classList.toggle('live', on); if (id === 'result') window.__af.fitResult(); }, [id, on]);
       const TITLE = ['#btn-friend', '#btn-solo', '#btn-daily', '#btn-duo', '#btn-closet', '#btn-help', '#btn-settings'];
       await page.evaluate(() => { document.querySelector('#btn-train').hidden = false; });
       await look('title', [...TITLE, '#btn-train']);
@@ -90,6 +96,15 @@ export default {
       await done('match-win', true);
       // the longest thing the big button ever says
       for (const l of ['친구가 전장 고르는 중…', '다음 판 · 2P가 전장 고르기']) { await page.evaluate((l) => { const e = document.querySelector('#again-label'); e.textContent = l; e.classList.add('long'); }, l); await look('match-win-long', ['#btn-again', '#btn-menu', '#btn-card']); }
+      // the fullest one there is: a series with a friend, a medal, something new in the closet, and they want another
+      await page.evaluate(() => {
+        const $ = (s) => document.querySelector(s);
+        $('#series-score').hidden = $('#rematch-note').hidden = $('#unlock-note').hidden = $('#goalbar').hidden = false;
+        $('#rematch-note').textContent = '친구가 한 판 더 원해요!';
+        $('#unlock-note').innerHTML = '<b>옷장에 새로 열렸어요!</b><div><canvas width="112" height="112"></canvas><span>밤하늘 수레</span></div>';
+        $('#result-sub').textContent = '친구를 구름 아래로 떨어뜨렸어요! 도토리는 몽땅 우리 거!';
+      });
+      for (const on of [false, true]) { await live('result', on); await look(`fullest${on ? '-3d' : ''}`, ['#btn-again', '#btn-menu', '#btn-card', '#goalbar', '#result-title', '#unlock-note', '#rematch-note']); }
       await click('#btn-menu');
     };
     // three phones at a time: each is a light 2D page

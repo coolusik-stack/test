@@ -121,7 +121,7 @@ function resize() {
   if (game) game.resize(w, h, dpr);
   updateRotateHint();
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); if (screen === 'result') fitResult(); });
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
 function updateRotateHint() {
@@ -514,6 +514,18 @@ function unlockNote(opened) {
     note.append(d);
   }
   note.hidden = false;
+}
+
+// Everything on the result is seen whole or not at all: when the screen is too low, the least of it goes first.
+const SPARE = ['#stats', '#result-face', '#result-sub', '#daily-week', '#stars'];
+function fitResult() {
+  const body = $('#result .result-body');
+  for (const s of SPARE) $(s).classList.remove('spared');
+  for (const s of SPARE) {
+    const shown = [...body.children].filter((e) => e.offsetHeight), last = shown[shown.length - 1]; // (by layout: the note is still sliding in)
+    if (!last || last.offsetTop + last.offsetHeight - shown[0].offsetTop <= body.clientHeight + 1) break;
+    $(s).classList.add('spared');
+  }
 }
 
 // The badge this match brought nearest (or won), and how far along it is.
@@ -1137,6 +1149,7 @@ function showResult(r) {
     rows.map((r2) => `<tr><td>${r2[0]}</td><td>${r2[1]}</td><td>${r2[2]}</td></tr>`).join('') +
     '</tbody>';
   Sound.music(settings.music ? (iWon || (!cpu && !friend) ? 'victory' : 'defeat') : null);
+  fitResult();
 }
 
 function esc(s) {
@@ -1468,6 +1481,7 @@ function onOnline(evt, data) {
         const n = $('#rematch-note');
         n.textContent = online.mine.rm ? '곧 시작해요!' : '친구가 한 판 더 원해요!';
         n.hidden = false;
+        fitResult();
         Sound.play('select');
       }
       break;
@@ -1996,6 +2010,6 @@ async function boot() {
 }
 
 // expose for debugging / automated checks
-window.__af = { get game() { return game; }, get online() { return online; }, get perf() { return { ...perf, dpr: size.dpr }; }, startBattle, buildOpts, goTitle };
+window.__af = { fitResult, get game() { return game; }, get online() { return online; }, get perf() { return { ...perf, dpr: size.dpr }; }, startBattle, buildOpts, goTitle };
 
 boot();
