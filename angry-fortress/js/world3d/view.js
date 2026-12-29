@@ -211,7 +211,7 @@ export class World3D {
       const k = t.life / t.max, pop = t.pop < 1 ? 0.6 + 0.6 * Math.sin(t.pop * Math.PI * 0.75) : 1, px = clamp(t.size * p.ppm, 17, 58) * pop;
       ctx.globalAlpha = Math.min(1, k * 3);
       ctx.font = `${Math.round(px)}px Jua, "Black Han Sans", system-ui, sans-serif`;
-      const w = ctx.measureText(t.str).width / 2 + 8, x = clamp(p.x, w, vw - w), y = clamp(p.y, 74, vh - 24);
+      const w = ctx.measureText(t.str).width / 2 + 8, x = clamp(p.x, w, vw - w), y = clamp(p.y, (vw < vh ? 150 : Math.abs(x - vw / 2) < w + 90 ? 98 : 62) + px / 2, vh - 24); // clear of the bars at the top
       ctx.lineWidth = Math.max(3, px * 0.18);
       ctx.strokeStyle = t.stroke;
       ctx.strokeText(t.str, x, y);

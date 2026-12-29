@@ -345,7 +345,7 @@ function startBattle(opts) {
   renderPips();
   roundBanner();
   $('#btn-emote').hidden = !g.online;
-  $('#forecast').hidden = $('#roots').hidden = true;
+  $('#forecast').hidden = true;
   $('#emote-pop').hidden = true;
   $('#btn-restart').hidden = !!g.online;
   setupHud();
@@ -743,7 +743,6 @@ function onGameEvent(evt, data) {
       const ev = data.ev || {};
       banner(turnLabel(p, true), data.flood || (ev.starting ? `${ev.name}! ${ev.desc}` : ev.next ? `다음 턴 예보: ${ev.name}` : windText(data.wind)), team.color);
       renderForecast(ev);
-      renderRoots();
       syncTurn();
       renderSlots();
       // the turn banner already says whose turn it is; a hint only where it helps
@@ -836,8 +835,9 @@ function renderForecast(ev) {
 // how many turns the roots still hold the ground (game.rootsHold); makes way for the forecast
 function renderRoots() {
   const n = game.rootsHold, el = $('#roots');
-  el.hidden = !n || !$('#forecast').hidden || !!lastOpts.tutorial;
-  if (n) el.querySelector('span').textContent = n > 1 ? `뿌리가 버팀 · ${n}턴` : '뿌리가 버팀 · 마지막 턴';
+  const off = !n || !$('#forecast').hidden || !!lastOpts.tutorial;
+  if (el.hidden !== off) el.hidden = off;
+  if (n) put(el.querySelector('span'), 'text', n > 1 ? `뿌리가 버팀 · ${n}턴` : '뿌리가 버팀 · 마지막 턴');
 }
 
 function windText(w) {
@@ -972,6 +972,7 @@ function renderSlots() {
 
 function syncHud(force) {
   if (!game) return;
+  renderRoots();
   for (const p of game.players) {
     const card = $('#pcard-' + p.id);
     const k = clamp(p.shownHp / HP_MAX, 0, 1);
