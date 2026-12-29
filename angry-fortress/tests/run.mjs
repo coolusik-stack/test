@@ -68,7 +68,7 @@ for (const suite of run) {
   results.push({ name: suite.name, ok: !failures.length, secs, failures, notes });
   console.log(`${failures.length ? '✗' : '✓'} ${suite.name.padEnd(9)} ${secs.padStart(6)}s  ${suite.what}`);
   for (const n of notes) console.log(`    · ${n}`);
-  for (const f of failures.slice(0, 12)) console.log(`    ✗ ${f}`);
+  for (const f of failures.slice(0, 30)) console.log(`    ✗ ${f}`);
 }
 
 await browser.close();

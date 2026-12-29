@@ -2,7 +2,7 @@
 // integrator as the physics engine, then scores each landing per bird type. Besides damage it
 // weighs how much ground a shot takes out from under the other captain: on floating islands,
 // digging someone out is a win. Before it shoots it may drive somewhere better (planMove).
-import { GRAV, VMAX, WIND_ACC, AMMO, POUND_SPEED, CART_R, HEAD, THIN_GROUND, CRUMBLE, CLIFF_STOP, STAMINA_PER_M, CLIMB_COST, SUPPLY, KERNEL_FAN } from './config.js';
+import { GRAV, VMAX, WIND_ACC, AMMO, POUND_SPEED, CART_R, HEAD, THIN_GROUND, CRUMBLE, CLIFF_STOP, STAMINA_PER_M, CLIMB_COST, SUPPLY, KERNEL_FAN, FIRM, HOLLOW } from './config.js';
 import { WORLD } from './terrain.js';
 import { nutPasses, cartPasses, shotLine, Z_FRONT, Z_BACK, SIDE_COST } from './side.js';
 import { hasSpot, spotsAt, padAt, PAD_COST, POCKET } from './spots.js';
@@ -177,19 +177,20 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   const before = COLS.map((dx) => supportAfter(ep.x + dx, [])[0]);
   // falling behind makes the CPU go for the island instead of the captain
   const behind = 1 + Math.max(0, (me.hp - enemy.hp) < 0 ? (enemy.hp - me.hp) / 35 : 0);
-  const digScore = (rem) => {
+  const digScore = (rem, hollow = 0) => {
     if (!rem.some((c) => Math.abs(c[0] - ep.x) < c[2] + 0.8 && c[1] - c[2] < eb)) return 0;
     const after = COLS.map((dx) => supportAfter(ep.x + dx, rem));
     const t = after.map((a) => a[0]);
+    if (game.turnNo <= FIRM.turns) return Math.min(5, before.reduce((n, v, k) => n + Math.max(0, v - t[k]), 0)); // the roots still hold (and it would be a poor way to lose)
     // nothing left, or an already-cracked crust that this hit breaks: the cart drops through
-    if (t[1] === 0 || (before[1] > 0 && before[1] < CRUMBLE) || t.filter((v) => v === 0).length >= 2) {
+    if (t[1] === 0 || (before[1] > 0 && before[1] < CRUMBLE) || t[1] < hollow || t.filter((v) => v === 0).length >= 2) {
       const caught = COLS.some((dx, k) => caughtBelow(ep.x + dx, after[k][1], rem));
       return caught ? 14 : enemy.hp + 40;
     }
     let lost = 0;
     for (let k = 0; k < 3; k++) lost += Math.max(0, before[k] - t[k]) / 3;
     const thin = Math.min(...t);
-    return (lost * 5 + (thin < THIN_GROUND ? (THIN_GROUND - thin) * 9 : 0)) * behind;
+    return (lost * 7 + (thin < THIN_GROUND ? (THIN_GROUND - thin) * 13 : 0)) * behind;
   };
   const drillRem = (x, y) => {
     const D = AMMO.walnut.drill, rem = [];
@@ -208,7 +209,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   };
 
   const types = me.ammo.acorn > 0 ? ['acorn'] : [];
-  for (const t of ['burr', 'walnut', 'peanut', 'pinenut']) if (me.ammo[t] > 0) types.push(t);
+  for (const t of ['walnut', 'burr', 'peanut', 'pinenut']) if (me.ammo[t] > 0) types.push(t);
 
   let best = null;
   let closest = null;
@@ -245,7 +246,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           if (hit.kind === 'terrain' && d < 5) dmg += digScore([[hit.x, hit.y, AMMO.burr.blast.crater]]);
           abilityAt = Math.max(0.1, hit.t - H * 2);
         }
-        dmg -= 8; // save bombs for when they matter
+        dmg -= 4.4; // save bombs for when they matter
       } else if (type === 'pinenut') {
         // the first moment on the way at which a straight dash would reach them
         let x = rest.x, y = rest.y, vx = vx0, vy = vy0;
@@ -293,13 +294,13 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           if (e.kind === 'enemy') v = AMMO.walnut.blast.dmg + 4;
           else if (e.kind === 'terrain') {
             const by = e.y - AMMO.walnut.drill.depth;
-            v = blastDmg(e.x, by, AMMO.walnut.blast) + digScore(drillRem(e.x, e.y));
+            v = blastDmg(e.x, by, AMMO.walnut.blast) + digScore(drillRem(e.x, e.y), HOLLOW);
           } else if (e.kind === 'block') v = blastDmg(e.x, e.y, AMMO.walnut.blast);
           if (v > bestW) { bestW = v; abilityAt = c.t; }
         }
         if (found.size) dmg = bestW;
         else if (hit.kind === 'enemy') dmg = 26;
-        dmg -= 10;
+        dmg -= game.turnNo <= FIRM.turns ? 16 : 3; // the digger is worth keeping until the roots let go
       }
       if (dmg > 0 && hit.kind === 'block' && d < 4) dmg += 2;
       if (!best || dmg > best.dmg) best = { dmg, angle, power: pw, type, abilityAt };

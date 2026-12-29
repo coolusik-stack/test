@@ -20,8 +20,7 @@ import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './s
 import {
   GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
   MAT, AMMO, KERNEL, POUND_SPEED, HIVE_BLAST, SUPPLY, WIND_LEVELS, TEAM, HIT_K, HIT_CAP, FLOOD_TURN, FLOOD_STEP,
-  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec,
-} from './config.js';
+  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec, FIRM, DENT_THIN, HOLLOW } from './config.js';
 
 const planck = window.planck;
 const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hive: 'break_wood', mushroom: 'boing', crate: 'break_wood', log: 'break_wood', trunk: 'break_wood' };
@@ -583,13 +582,21 @@ export class Game {
     this.slowScale = Math.min(this.slowT > sec ? this.slowScale : 1, scale);
   }
 
+  // The roots of the home trees hold the ground by the two starts together for the first five turns:
+  // nobody is dropped into the clouds before they have had a say in the match.
+  _firm(x) {
+    return this.turnNo <= FIRM.turns && !this.daily && this.land.bases.some((b) => Math.abs(b - x) < FIRM.reach) ? FIRM.k : 1;
+  }
+
   // ------------------------------------------------------------------ explosions
   _explode(x, y, spec, owner, kind = 'nut', extra = null) {
     const { r, dmg, crater, push } = spec;
     if (crater) {
       const weak = this._weakFooting(x, y, Math.max(r, crater) + 1.2);
-      this.terrain.carve(x, y, crater);
+      this.terrain.carve(x, y, crater * this._firm(x));
       this._crumble(weak);
+      // the walnut is the digger: a crust it leaves this hollow falls in at once
+      if ((kind === 'drill' || kind === 'pound') && this._firm(x) === 1) this._crumble(this._weakFooting(x, y, Math.max(r, crater) + 2.5, HOLLOW));
     }
     if (kind === 'hive') {
       // no fireball: a honey splash and an angry swarm
@@ -715,8 +722,8 @@ export class Game {
 
   _drill(P) {
     if (P.dead || P.drilling) return;
-    const { depth, r } = P.spec.drill;
-    const pos = P.body.getPosition();
+    const pos = P.body.getPosition(), firm = this._firm(pos.x);
+    const depth = P.spec.drill.depth * firm, r = P.spec.drill.r * firm;
     const x = pos.x, y0 = pos.y + P.spec.r * 0.5;
     const list = [];
     for (let d = 0; d <= depth + 0.01; d += 0.45) list.push([x, y0 - d, r]);
@@ -738,14 +745,14 @@ export class Game {
 
   // Captains already standing on a cracked crust (thinner than CRUMBLE) near a hit. Checked before
   // the hit digs anything, so ground only gives way once it has had a turn to show its cracks.
-  _weakFooting(x, y, reach) {
+  _weakFooting(x, y, reach, limit = CRUMBLE) {
     const out = [];
     for (const p of this.players) {
       if (p.dead) continue;
       const pos = p.body.getPosition();
       if (Math.abs(pos.x - x) > reach || Math.abs(pos.y - y) > reach + 1.5) continue;
       const t = this.terrain.thicknessBelow(pos.x, pos.y - CART_R + 0.05, 0.5);
-      if (t > 0 && t < CRUMBLE) out.push(p);
+      if (t > 0 && t < limit) out.push(p);
     }
     return out;
   }
@@ -760,7 +767,7 @@ export class Game {
       const t = this.terrain.thicknessBelow(pos.x, by, 0.5);
       if (!(t > 0 && t < CRUMBLE)) continue;
       const top = this.terrain.surfaceY(pos.x, by + 0.2);
-      this.terrain.carve(pos.x, top - t / 2, 1.05);
+      this.terrain.carve(pos.x, top - t / 2, Math.max(1.05, t / 2 + 0.1));
       this._wakeAround(pos.x, pos.y, 2);
       this.fx.burst(pos.x, top - t, 'dirt', 14, { speed: 4, dir: -Math.PI / 2, color: this.theme.ground.dirtDark });
       this.fx.burst(pos.x, top, 'dust', 6, { speed: 2 });
@@ -950,6 +957,7 @@ export class Game {
     p.moveDir = p.sideDir = 0;
     p.lane = p.z;
     this.aiMoved = false;
+    this.aiWait = 0.7;
     this.aiMoveGen = this.aiMove = null;
     this.turnTimer = this.opts.timer || 0;
     let flood = null;
@@ -1580,7 +1588,9 @@ export class Game {
     if (this.dentQueue.length) {
       for (const d of this.dentQueue) {
         const weak = this._weakFooting(d.x, d.y, d.r + 1.0);
-        this.terrain.carve(d.x, d.y, d.r);
+        // ground that is already thin gives way more to a plain nut: finishing a hole is anybody's job
+        const t = this.terrain.thicknessBelow(d.x, d.y + 0.9, 1.2), thin = t > 0 && t < THIN_GROUND ? DENT_THIN : 1;
+        this.terrain.carve(d.x, d.y, d.r * thin * this._firm(d.x));
         this._crumble(weak);
         this._hap('dent');
         this.fx.burst(d.x, d.y, 'dirt', 8, { speed: 5, color: this.theme.ground.dirtDark });
@@ -1844,6 +1854,7 @@ export class Game {
           if (!r.done) break;
           this.aiMoveGen = null;
           this.aiMoved = true;
+          this.aiWait = 0.7; // it thinks while its turn is being announced
           if (r.value && !p.dead) {
             const x = p.body.getPosition().x;
             this.aiMove = { ...r.value, lastX: x, still: 0, flew: false };
@@ -1853,14 +1864,14 @@ export class Game {
             break;
           }
         }
-        if (!this.aiPlan && this.stateT > 0.5) {
+        if (!this.aiPlan && this.stateT > this.aiWait - 0.45) {
           this.aiPlan = planShot(this, p, this.opts.difficulty || 'normal');
           p.sel = this.aiPlan.type;
           if (p.kk === 1 && (this.aiPlan.dmg > 10 || p.hp < 35)) { p.kk = 2; this._sfx('kkang', { vol: 1 }); }
           this._sfx('select');
           this.emit('hud');
         }
-        if (this.aiPlan && this.stateT > 1.3) {
+        if (this.aiPlan && this.stateT > this.aiWait) {
           this.setState('ai-aim');
           this.aimAI = { t: 0 };
         }
@@ -1893,19 +1904,20 @@ export class Game {
           p.moveDir = p.sideDir = 0;
           this.aiMove = null;
           this._aiArrived(p);
+          this.aiWait = 0.3; // the sling comes up as the cart stops
           this.setState('ai-think');
         } else p.moveDir = m.dir;
         break;
       }
       case 'ai-aim': {
         const plan = this.aiPlan;
-        const k = clamp(this.stateT / 1.0, 0, 1);
+        const k = clamp(this.stateT / 0.8, 0, 1);
         const ease = 1 - Math.pow(1 - k, 3);
         const vx = Math.cos(plan.angle);
         if (Math.abs(vx) > 0.2) p.facing = vx > 0 ? 1 : -1;
         this.aim = { ai: true, power: plan.power * ease, angle: plan.angle };
         this._stretch(this.aim.power);
-        if (this.stateT > 1.25) {
+        if (this.stateT > 0.95) {
           this.state = 'aim'; // launch requires aim state
           this.launch(plan.power, plan.angle);
           this.aiAbilityAt = plan.abilityAt;

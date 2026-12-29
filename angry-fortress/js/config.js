@@ -32,8 +32,8 @@ export const AMMO = {
   acorn: { r: 0.38, density: 4.2, ammo: Infinity, mul: { wood: 1.3, stone: 1.1, leaf: 1.1 }, hit: 1.0, dent: 1.0 },
   pinenut: { r: 0.34, density: 3.4, ammo: 3, mul: { wood: 2.6, stone: 0.7, leaf: 1.3, log: 1.6 }, hit: 0.95, dent: 0.85, ability: 'dash' },
   peanut: { r: 0.34, density: 3.2, ammo: 3, mul: { wood: 0.8, stone: 0.5, leaf: 3, mushroom: 0.8 }, hit: 0.7, dent: 0.6, ability: 'split' },
-  burr: { r: 0.4, density: 4.0, ammo: 2, mul: { stone: 1.2 }, hit: 0.3, ability: 'boom', blast: { r: 2.6, dmg: 36, crater: 3.0, push: 26 } },
-  walnut: { r: 0.4, density: 5.2, ammo: 2, mul: { wood: 1.2, stone: 1.3, log: 1.3 }, hit: 0.75, dent: 0.6, ability: 'pound', blast: { r: 2.0, dmg: 28, crater: 2.4, push: 18 }, drill: { depth: 3.4, r: 0.85 } },
+  burr: { r: 0.4, density: 4.0, ammo: 2, mul: { stone: 1.2 }, hit: 0.3, ability: 'boom', blast: { r: 2.7, dmg: 35, crater: 2.95, push: 26 } },
+  walnut: { r: 0.4, density: 5.2, ammo: 2, mul: { wood: 1.2, stone: 1.3, log: 1.3 }, hit: 0.75, dent: 0.6, ability: 'pound', blast: { r: 2.0, dmg: 24, crater: 3.3, push: 18 }, drill: { depth: 5.2, r: 1.2 } },
 };
 
 // Peanut kernels after the shell splits.
@@ -56,7 +56,10 @@ export const HIT_K = 0.95;
 export const HIT_CAP = 30;
 
 // 깡 샷: once a match, a captain who has taken this much gets one much heavier shot, when they choose.
-export const KKANG_AT = 50;
+export const FIRM = { turns: 5, reach: 3.6, k: 0.6 }; // the home trees' roots hold the ground by the starts for five turns (so whoever shot second digs first): digging there counts 60%
+export const HOLLOW = 1.5; // a walnut that leaves a captain on less ground than this brings it down at once
+export const DENT_THIN = 1.5; // a plain dent in ground already thin (THIN_GROUND) is this much wider
+export const KKANG_AT = 45;
 export const KKANG = { hit: 1.4, cap: 1.45, blast: 1.4, r: 1.25, crater: 1.4, dent: 1.9, drill: 1.35 };
 // The same nut, thrown with all the 깡 there is.
 export function kkangSpec(s) {
@@ -75,7 +78,7 @@ export const CLIFF_STOP = 2.2;
 // Ground thinner than this under a captain shows cracks (and the CPU smells an opening).
 export const THIN_GROUND = 2.5;
 // A crust thinner than this under a cart gives way the moment something hits close by.
-export const CRUMBLE = 2.0;
+export const CRUMBLE = 2.35;
 
 export const WIND_LEVELS = { off: 0, normal: 5, strong: 9 };
 

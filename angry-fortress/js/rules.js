@@ -66,7 +66,7 @@ export const RULES = {
   },
   hail: {
     name: '도토리 소나기', text: '대장이 두 번에 한 번, 머리 위로 도토리 비를 불러요. 비켜서거나 굴로!', boss: true,
-    event(g, n) { return n >= 4 && n % 4 === 0 ? 'acornrain' : null; },
+    event(g, n) { return n >= 6 && n % 4 === 2 ? 'acornrain' : null; },
     rainAt(g) { return g.players[0].body.getPosition().x; },
   },
   crown: {
