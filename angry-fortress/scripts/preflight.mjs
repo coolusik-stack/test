@@ -58,7 +58,7 @@ const shipped = ['index.html', 'css/style.css', ...scripts.map((f) => 'js/' + f)
 const remote = shipped.filter((f) => /fonts\.(googleapis|gstatic)\.com/.test(read(f)));
 check(!remote.length, 'no Google Fonts requests (fonts ship with the game)', `still loading fonts from Google: ${remote.join(', ')}`);
 const sw = read('sw.js');
-const missing = [...scripts.map((f) => 'js/' + f), ...readdirSync(join(root, 'assets/3d')).map((f) => 'assets/3d/' + f)].filter((f) => !sw.includes(`./${f}`));
+const missing = [...scripts.map((f) => 'js/' + f), ...['3d', 'audio'].flatMap((d) => readdirSync(join(root, 'assets', d)).map((f) => `assets/${d}/${f}`))].filter((f) => !sw.includes(`./${f}`));
 check(!missing.length, 'every script and 3D model is in the offline cache (sw.js)', `sw.js does not cache ${missing.join(', ')}`);
 
 // iOS project basics

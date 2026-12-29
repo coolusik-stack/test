@@ -40,6 +40,7 @@ export class Director {
   // The part of the screen that is free of buttons and bars, as fractions of its half size.
   safe(vw, vh, tight = false) {
     const wide = vw > vh;
+    if (tight === 'pull') return { l: 1 - 68 / vw, r: 1 - 68 / vw, t: 1 - 44 / vh, b: 1 - 36 / vh }; // the bars step back while a finger pulls (css .pulling)
     const top = wide ? 66 : 128, bottom = tight ? 40 : wide ? 88 : 190, side = wide ? 34 : 18;
     return { l: 1 - (2 * side) / vw, r: 1 - (2 * side) / vw, t: 1 - (2 * top) / vh, b: 1 - (2 * bottom) / vh };
   }
@@ -99,11 +100,18 @@ export class Director {
     const portrait = clamp((1.9 - wide) / 1.4, 0, 1); // 0 on a phone held sideways, 1 upright
     const fov = 34 + 14 * portrait;
     // --- the end
-    if (g.over && g.stateT > 0.6) {
-      const w = [p, q].find((k) => !k.dead && k.mood === 'happy') || [p, q].find((k) => !k.dead);
+    const F = g.finale;
+    if (F && !F.fell && F.t < 1.9) {
+      // the one who was knocked out, and where they land
+      const a = at(F.loser), z = F.loser.z || 0, d = F.dir;
+      return { ...this.fit([[a.x - d * 1.4, a.y - 1, z], [a.x + d * 2.9, a.y - 1, z], [a.x, a.y + 3.4, z]], -d * 0.42, 0.13, fov, vw, vh, { tight: true, min: 7 }), t: 0.3 };
+    }
+    if (F ? F.t >= 1.9 : g.over && g.stateT > 0.6) {
+      const w = F ? F.winner : [p, q].find((k) => !k.dead && k.mood === 'happy') || [p, q].find((k) => !k.dead);
       if (w) {
         const a = at(w), f = w.facing || 1;
-        return { ...this.fit([[a.x - 1.9, a.y - 1], [a.x + 1.9, a.y - 1], [a.x - 1, a.y + 2.8], [a.x + 1, a.y + 2.8]], -f * (0.5 + 0.12 * Math.sin(g.time * 0.35)), 0.12, fov, vw, vh, { tight: true, min: 7 }), t: 1.1 };
+        if (F && !this.cut) { this.cut = true; this.s = null; } // a cut, not a swing across the map
+        return { ...this.fit([[a.x - 1.9, a.y - 1], [a.x + 1.9, a.y - 1], [a.x - 1, a.y + 2.8], [a.x + 1, a.y + 2.8]], -f * (0.5 + 0.12 * Math.sin(g.time * 0.35)), 0.12, fov, vw, vh, { tight: true, min: 6 }), t: 1.1 };
       }
     }
     // --- someone dropping into the clouds
@@ -160,7 +168,13 @@ export class Director {
     if (!TURN.has(g.state) && this.last) return { ...this.last, t: 0.6 };
     this.hit = null;
     const pulling = g.aim && !g.aim.ai && g.aim.power > 0.02;
-    if (pulling && this.hold && this.hold.turn === g.turnNo) return { ...this.hold.shot, dist: this.hold.shot.dist * (1 + 0.035 * g.aim.power), t: 0.25 };
+    if (pulling && this.hold && this.hold.turn === g.turnNo) {
+      // from the same side, only further back: as far as it takes to see the whole dotted arc
+      const h = this.hold, G = g.guidePoints(p), top = G && G.pts.length ? G.pts.map(([x, y, z]) => [x, y + 0.5, z]) : [];
+      const w = top.length ? this.fit([...h.pts, ...top], h.shot.yaw, h.shot.pitch, h.shot.fov, vw, vh, { lift: 0.18, tight: 'pull' }) : h.shot;
+      const far = Math.max(w.dist, h.shot.dist * (1 + 0.035 * g.aim.power));
+      return { ...w, dist: far, t: 0.3 };
+    }
     const mine = !p.isAI && !p.remote; // a person on this phone is shooting
     const me = mine ? p : q.isAI || q.remote ? p : q; // whose side we stand on
     const you = me === p ? q : p;
@@ -178,7 +192,7 @@ export class Director {
       if (this.size(best, a.x, a.y, za) >= want) break;
     }
     const out = { ...best, t: g.state === 'intro' ? 0.95 : p.moving ? 0.4 : 0.72 };
-    if (g.state === 'aim') this.hold = { shot: out, turn: g.turnNo };
+    if (g.state === 'aim') this.hold = { shot: out, turn: g.turnNo, pts };
     return out;
   }
 
@@ -230,10 +244,12 @@ export class Director {
 
   // The launch direction for a pull of (dx, dy) pixels: straight back along what you see, so the nut
   // flies away from your finger on screen, however the camera is turned.
-  aimAngle(rest, dx, dy, vw, vh) {
+  aimAngle(rest, dx, dy, vw, vh, keep = null) {
+    if (keep && keep.det) return Math.atan2(-(keep.xx * dy - keep.xy * dx) / keep.det, -(dx * keep.yy - dy * keep.yx) / keep.det);
     const z = rest.z || 0, o = this.project(rest.x, rest.y, z, vw, vh), a = this.project(rest.x + 0.5, rest.y, z, vw, vh), b = this.project(rest.x, rest.y + 0.5, z, vw, vh);
     const xx = (a.x - o.x) * 2, xy = (a.y - o.y) * 2, yx = (b.x - o.x) * 2, yy = (b.y - o.y) * 2, det = xx * yy - yx * xy;
     if (Math.abs(det) < 1) return Math.atan2(dy, -dx);
+    if (keep) Object.assign(keep, { xx, xy, yx, yy, det }); // one pull is read the same way however the camera moves meanwhile
     return Math.atan2(-(xx * dy - xy * dx) / det, -(dx * yy - dy * yx) / det);
   }
 }

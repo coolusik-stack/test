@@ -113,6 +113,10 @@ export class Crew {
         this._pose(hat, 'cry', 1.2, { pose: 'flex', hold: 0.9 });
         say(Math.random() < 0.5 ? hat : run, 'whiff', 0.8);
         break;
+      case 'ko':
+        this._pose(hat, 'scared', 1.8);
+        this._pose(run, 'scared', 1.8);
+        break;
       case 'dodge':
         this._pose(hat, 'cheer', 1.4);
         this._pose(run, 'dance', 1.4);
@@ -192,7 +196,7 @@ export class Crew {
           const nx = m.then;
           if (nx) {
             this._pose(m, nx.pose, nx.hold ?? 1.2, null);
-            if (nx.line) this._say(m, pick(LINES[nx.line]), !!nx.big);
+            if (nx.line && !(p.dead && nx.line === 'hurt')) this._say(m, pick(LINES[nx.line]), !!nx.big);
           } else this._pose(m, m.slot === 'hat' ? 'sit' : 'idle', 0);
         }
         this._place(m);
@@ -237,7 +241,13 @@ export class Crew {
     const p = m.p, pos = p.body.getPosition(), f = p.facing || 1;
     let tx, ty;
     m.cling = false;
-    if (m.slot === 'hat') {
+    const thrown = p.dead && !p.fell;
+    if (thrown && m.slot === 'hat') {
+      // the hat is gone from under it: down on the grass in front of the cart
+      const gx = pos.x + f * 1.5, ground = this.g.terrain.surfaceY(gx, pos.y + 1.2);
+      tx = gx;
+      ty = ground > 0 ? -ground : -pos.y;
+    } else if (m.slot === 'hat') {
       tx = pos.x + f * HAT.x;
       ty = -pos.y + HAT.y;
     } else {
@@ -256,7 +266,7 @@ export class Crew {
       }
     }
     if (!isFinite(m.x) || Math.abs(m.x - tx) > 3 || Math.abs(m.y - ty) > 3) { m.x = tx; m.y = ty; }
-    const k = m.slot === 'hat' ? 1 : 1 - Math.exp(-14 * (this.g._frameDt || 0.016));
+    const k = thrown ? 1 - Math.exp(-5 * (this.g._frameDt || 0.016)) : m.slot === 'hat' ? 1 : 1 - Math.exp(-14 * (this.g._frameDt || 0.016));
     m.x = lerp(m.x, tx, k);
     m.y = lerp(m.y, ty, k);
   }

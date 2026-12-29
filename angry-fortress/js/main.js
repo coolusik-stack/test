@@ -4,9 +4,10 @@ import { THEMES, THEME_ORDER, SEASONS } from './levels.js';
 import { buildLandscape, WORLD } from './terrain.js';
 import { preloadSkies } from './scene.js';
 import * as Art from './art.js';
+import { playDemo } from './demo.js';
 import Sound from './audio.js';
 import { storage, prefs, clamp, josa } from './util.js';
-import { AMMO, HP_MAX, STAMINA, TEAM, WEB_URL } from './config.js';
+import { AMMO, HP_MAX, STAMINA, TEAM, WEB_URL, KKANG_AT, CRUMBLE, THIN_GROUND } from './config.js';
 import { Online } from './online.js';
 import { makeCode, cleanCode, keep } from './net.js';
 import { Haptics, isNativeApp } from './haptics.js';
@@ -649,6 +650,9 @@ function onGameEvent(evt, data) {
       banner('추락 K.O.!', `${who}가 구름 아래로 떨어졌어요`, '#ffd21f');
       break;
     }
+    case 'ko':
+      banner('K.O.!', '', '#ffd21f', 'ko');
+      break;
     case 'danger':
       hint(data.edge ? '벼랑 끝이에요! 안쪽으로 움직여 피하세요' : '발밑이 갈라지고 있어요! 옆으로 움직여 피하세요', 3.5);
       break;
@@ -700,8 +704,9 @@ function windText(w) {
 }
 
 let bannerTimer = null;
-function banner(text, sub, color) {
+function banner(text, sub, color, kind = '') {
   const b = $('#banner');
+  b.dataset.kind = kind;
   b.hidden = true;
   void b.offsetWidth;
   $('#banner-text').textContent = text;
@@ -784,12 +789,14 @@ function setupHud() {
 function showTip(type) {
   const t = $('#tip');
   const info = Art.AMMO_INFO[type];
-  t.innerHTML = `<b>${info.name}</b>${info.desc}`;
+  t.innerHTML = `<canvas width="352" height="184"></canvas><span><b>${info.name}</b>${info.desc}</span>`;
+  const cv = t.firstChild;
+  playDemo(cv, type, () => cv.isConnected && !t.hidden);
   t.hidden = true;
   void t.offsetWidth;
   t.hidden = false;
   clearTimeout(showTip.tm);
-  showTip.tm = setTimeout(() => (t.hidden = true), 2200);
+  showTip.tm = setTimeout(() => (t.hidden = true), 2600);
 }
 
 function syncTurn() {
@@ -833,9 +840,20 @@ function syncHud(force) {
     put(card.querySelector('.hpghost'), 'width', `${(clamp(p.hp / HP_MAX, 0, 1) * 100).toFixed(1)}%`);
     put(card.querySelector('.hpnum'), 'text', String(Math.ceil(p.hp)));
     put(card, 'class:dead', p.dead);
+    put(card.querySelector('.kkbar i'), 'width', `${Math.round(clamp(p.kk ? 1 : p.took / KKANG_AT, 0, 1) * 100)}%`);
+    put(card, 'class:kk', p.kk === 1 || p.kk === 2);
+    put(card, 'class:kkdone', p.kk === 3);
+    // the ground under them: solid, cracked, about to go
+    const s = p.dead || p.support == null || p.padFlight ? 0 : p.support < CRUMBLE ? 2 : p.support < THIN_GROUND ? 1 : 0;
+    put(card.querySelector('.pfoot'), 'class:s1', s === 1);
+    put(card.querySelector('.pfoot'), 'class:s2', s === 2);
   }
-  const cur = game.players[game.turn];
+  const cur = game.players[game.turn], can = game.canControl();
+  put($('#btn-kkang'), 'class:show', can && (cur.kk === 1 || cur.kk === 2));
+  put($('#btn-kkang'), 'class:on', cur.kk === 2);
   put($('#controls'), 'class:off', !game.canControl());
+  put($('#hud'), 'class:pulling', !!(game.aim && !game.aim.ai && game.aim.power > 0.08));
+  put($('#hud'), 'class:finale', !!game.finale);
   put($('#movepad'), '--fuel', `${Math.round((cur.stamina / STAMINA) * 100)}%`);
   const tm = $('#timer');
   if (game.opts.timer && game.state === 'aim' && !cur.isAI && !cur.remote) {
@@ -950,7 +968,7 @@ function showResult(r) {
     `<thead><tr><th></th><th class="t0">${esc(P[0].name)}</th><th class="t1">${esc(P[1].name)}</th></tr></thead><tbody>` +
     rows.map((r2) => `<tr><td>${r2[0]}</td><td>${r2[1]}</td><td>${r2[2]}</td></tr>`).join('') +
     '</tbody>';
-  Sound.music(settings.music ? 'victory' : null);
+  Sound.music(settings.music ? (iWon || (!cpu && !friend) ? 'victory' : 'defeat') : null);
 }
 
 function esc(s) {
@@ -1562,6 +1580,13 @@ function bind() {
   });
   click('#rotate-ok', () => { rotateDismissed = true; updateRotateHint(); });
 
+  $('#btn-kkang').hidden = false;
+  $('#btn-kkang').addEventListener('click', () => {
+    if (!game) return;
+    game.toggleKkang();
+    const p = game.players[game.turn];
+    if (p.kk === 2) hint('깡 샷! 이번 한 발은 훨씬 세고 땅도 더 깊이 파여요', 3);
+  });
   // the stick: slide a thumb any way to drive along the field, across it, or both
   {
     const pad = $('#movepad'), knob = $('#mv-knob');
@@ -1759,6 +1784,8 @@ function musicFollows(dt) {
 
 // each season has its own battle tune
 const battleTrack = () => {
+  const s = lastOpts && lastOpts.campaign && Camp.stage(lastOpts.campaign);
+  if (s && (s.boss || Camp.stageNumber(s) === 6)) return 'battle_boss'; // each season's last stage
   const season = game && game.theme && game.theme.season;
   return season && Sound.hasTrack && Sound.hasTrack('battle_' + season) ? 'battle_' + season : 'battle';
 };

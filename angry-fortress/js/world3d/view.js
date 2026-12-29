@@ -123,6 +123,7 @@ export class World3D {
     this.trees.sync(dt, cam, this.focus);
     this.props.sync(dt);
     this.sky.sync(dt, cam, this.dir.look);
+    this.fx.dizzy = this.folk.caps.map((c) => c.dizzy).filter(Boolean);
     this.fx.sync(dt, cam, this.dir.s.dist.v);
     // the sun follows the camera so shadows stay sharp where you look
     const s = this.sun, sc = s.shadow.camera, dist = this.dir.s.dist.v, R = clamp(dist * 0.72, 14, 46), texel = (2 * R) / s.shadow.mapSize.x;
@@ -167,7 +168,7 @@ export class World3D {
 
   toScreen(x, y, z = 0) { return this.dir.project(x, y, z, this.vw || this.g.cssW, this.vh || this.g.cssH); }
 
-  aimAngle(rest, dx, dy) { return this.dir.aimAngle({ ...rest, z: this.g.players[this.g.turn].z }, dx, dy, this.vw, this.vh); }
+  aimAngle(rest, dx, dy, keep) { return this.dir.aimAngle({ ...rest, z: this.g.players[this.g.turn].z }, dx, dy, this.vw, this.vh, keep); }
 
   // Run a 2D drawing made for the side view as if the world point (x, y) were where the 3D camera
   // sees it, at a size that stays readable.
@@ -183,12 +184,15 @@ export class World3D {
   overlay(ctx, dpr, vw, vh) {
     const g = this.g;
     for (const p of g.players) {
-      if (p.dead) continue;
+      if (p.dead || g.finale) continue;
       const q = p.body.getPosition();
       this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, () => g._drawTag(ctx, p), 40, p.z);
     }
     const a = g.aim, cur = g.players[g.turn];
     if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58, cur.z); }
+    // where the last shot came down, and how it was aimed: what to change this time
+    const L = cur.lastShot;
+    if (L && g.state === 'aim' && !cur.isAI && !cur.remote) this.pin(ctx, dpr, L.x, L.y, 26, 46, () => g._drawLastShot(ctx, L), 60, L.z);
     for (const m of g.emotes) { const q = g.players[m.p].body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3, 24, 46, () => g._drawEmote(ctx, m), 0, g.players[m.p].z); }
     for (const pair of g.crew.squad) for (const m of pair) if (m.bubble) this.pin(ctx, dpr, m.x + m.ox, -(m.y + m.oy), 24, 46, () => g.crew.drawBubbles(ctx, g.cam.zoom, m), 0, m.p.z);
     // floating numbers

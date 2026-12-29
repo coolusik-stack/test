@@ -124,6 +124,7 @@ export class Fx {
 
   sync(dt, camera, dist = 24) {
     this.dist = dist;
+    this.cam = camera;
     const g = this.g, parts = g.fx?.parts || [], c = this.c;
     this.n = 0;
     this.r = 0;
@@ -176,6 +177,24 @@ export class Fx {
       }
     }
     this._trails();
+    // stars going round a dazed head
+    for (const [x, y, z] of this.dizzy || []) for (let i = 0; i < 5; i++) {
+      const a = g.time * 4.2 + (i * Math.PI * 2) / 5, s = 0.36 + 0.06 * Math.sin(g.time * 9 + i);
+      this.put(x + Math.cos(a) * 0.85, y + Math.sin(g.time * 3 + i) * 0.05, z + Math.sin(a) * 0.85, s, s, a, CELLS.star, 0.15, this.rgb('#ffe45c'), 1);
+    }
+    // a captain with the 깡 up: flames licking round the cart; armed, a blaze
+    for (const p of g.players) {
+      if (p.dead || (p.kk !== 1 && p.kk !== 2)) continue;
+      const q = p.body.getPosition(), n = p.kk === 2 ? 12 : 5, big = p.kk === 2 ? 1 : 0.6;
+      this.put(q.x, q.y + 0.2, p.z - 0.4, 4.2 * big, 4.2 * big, 0, CELLS.glow, 1, this.rgb('#ff9a2a'), 0.35 + 0.12 * Math.sin(g.time * 7));
+      for (let i = 0; i < n; i++) {
+        const ph = (g.time * 1.5 + i * 0.37) % 1, a = i * 2.4, s = (1 - ph) * 0.75 * big + 0.1;
+        c.setHSL(0.02 + 0.1 * (1 - ph), 1, 0.5);
+        this.put(q.x + Math.cos(a) * 0.95, q.y - 0.55 + ph * 2.3 * big, p.z + Math.sin(a) * 0.8, s, s * 1.2, a + ph, i % 8, 0.75, c, (1 - ph) * 0.8);
+      }
+    }
+    // the nut thrown with it burns all the way
+    for (const P of g.projectiles) if (P.kk && !P.dead) { const q = P.body.getPosition(); this.put(q.x, q.y, P.z, 2.4, 2.4, 0, CELLS.glow, 1, this.rgb('#ffb02a'), 0.8); if (Math.random() < 0.7) this.own.push({ k: 'dust', x: q.x, y: q.y, z: P.z, vx: (Math.random() - 0.5) * 1.5, vy: 0.6, vz: 0, s: 0.24, grow: 1.6, c: this.rgb('#ff8a2a'), life: 0.45, max: 0.45, cell: Math.floor(Math.random() * 8) }); }
     // warm light in the windows and lanterns
     const night = g.theme.night ? 1 : 0.32;
     for (const w of this.glows || []) this.put(w[0], w[1], w[2], w[3], w[3], 0, CELLS.glow, 1, this.rgb('#ffb84a'), night * (0.75 + 0.1 * Math.sin(g.time * 3 + w[0])));
@@ -207,8 +226,13 @@ export class Fx {
     if (a && !a.ai && ['aim', 'remote'].includes(g.state)) {
       const G = g.guidePoints ? g.guidePoints(cur) : null;
       if (G) {
-        const big = Math.max(1, this.dist / 24); // dots stay visible from afar
-        G.pts.forEach(([x, y, z], i) => { const k = 1 - i / G.max, s = (0.17 + 0.15 * k) * big; this.put(x, y, z + 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#ffffff'), 0.35 + 0.6 * k); });
+        // cream dots with a dark rim, 12 to 7 pixels across from any distance: nothing in the weather looks like them
+        const cam = this.cam, m = (2 * Math.tan((cam.fov * Math.PI) / 360)) / (g.cssH || 390);
+        G.pts.forEach(([x, y, z], i) => {
+          const s = (12 - 5 * (i / G.max)) * m * Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z);
+          this.put(x, y, z + 0.02, s * 1.62, s * 1.62, 0, CELLS.disc, 0, this.rgb('#2e1a10'), 0.95);
+          this.put(x, y, z + 0.05, s, s, 0, CELLS.disc, 0, this.rgb('#fff0c4'), 1);
+        });
         if (G.hit) { const s = 0.75 + 0.1 * Math.sin(g.time * 8); this.put(G.hit[0], G.hit[1], G.hit[2] + 0.3, s, s, 0, CELLS.ring, 0, this.rgb('#ff5a46'), 0.95); }
       }
     }

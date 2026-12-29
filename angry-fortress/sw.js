@@ -1,6 +1,6 @@
 // Offline cache for the game shell. Bump VERSION when files change (the web build stamps its own
 // copy with the version and commit, see scripts/build-www.mjs).
-const VERSION = 'af-v33';
+const VERSION = 'af-v34';
 const SHELL = [
   './',
   './index.html',
@@ -28,6 +28,8 @@ const SHELL = [
   './js/haptics.js',
   './js/events.js',
   './js/crew.js',
+  './js/demo.js',
+  './js/recordings.js',
   './js/side.js',
   './js/spots.js',
   './js/config.js',
@@ -56,6 +58,15 @@ const SHELL = [
   './assets/icon-512.png',
   './assets/fonts/BlackHanSans.woff2',
   './assets/fonts/Jua.woff2',
+  './assets/audio/autumn.mp3',
+  './assets/audio/boss.mp3',
+  './assets/audio/defeat.mp3',
+  './assets/audio/menu.mp3',
+  './assets/audio/sfx.mp3',
+  './assets/audio/spring.mp3',
+  './assets/audio/summer.mp3',
+  './assets/audio/victory.mp3',
+  './assets/audio/winter.mp3',
   './assets/3d/bambo.glb',
   './assets/3d/blocks.glb',
   './assets/3d/cart.glb',

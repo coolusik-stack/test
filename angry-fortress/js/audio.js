@@ -1,8 +1,8 @@
 /*
  * 도토리깡 — procedural audio engine.
  *
- * Zero external assets: every sound effect and music track is synthesized at
- * runtime with the Web Audio API (oscillators, pre-generated noise buffers,
+ * The main effects and the music are recordings (recordings.js). Everything else, and all of it
+ * until those have loaded, is synthesized at runtime with the Web Audio API (oscillators, pre-generated noise buffers,
  * biquad filters, envelopes, wave-shapers and a convolver whose impulse
  * response is generated from noise).
  *
@@ -26,6 +26,8 @@
  *   stretch creak ─────────────────────────► sfxBus ─┤
  *                                                     └► compressor ► master ► destination
  */
+
+import * as Rec from './recordings.js';
 
 const MAX_VOICES = 24; // polyphony cap for one-shot sfx
 const RATE_LIMIT_MS = 35; // identical sound names closer than this are skipped
@@ -1327,6 +1329,8 @@ def('kkang', 1.3, 3, 0.03, 2, (v) => {
   v.tone({ t: 0.012, type: 'triangle', f: 820, pts: [[0.05, 1180], [0.17, 900]], a: 0.006, h: 0.1, d: 0.07, g: 0.22 });
   v.tone({ t: 0.15, f: 460, f1: 400, glide: 0.1, a: 0.01, d: 0.12, g: 0.18 });
 });
+def('cheer', 0.5, 1, 0.05, 2, (v) => { for (let i = 0; i < 3; i++) tweet(v, i * 0.12, 2800 + i * 300, 0.2); });
+def('gasp', 0.5, 1, 0.05, 1, (v) => { tweet(v, 0, 2400, 0.2); });
 def('splash_small', 1.4, 1, 0.04, 3, (v) => {
   // "bloop" (bubble resonance rises) + light spray and a few bubbles
   v.tone({ f: 380, f1: 1100, glide: 0.06, a: 0.002, d: 0.08, g: 0.3 });
@@ -2284,7 +2288,43 @@ function fadeOutPlayer(pl, dur) {
   pl.stopAt = t + dur + 0.02;
 }
 
+/* Recorded music: one tune at a time, crossfaded; the synthesized tracks stand in if it can't load. */
+const REC_LEVEL = 1.55; // against the synthesized tracks (both go through the same bus)
+const REC_MIX = [[0.72, 2600], [1, 18000], [1.18, 18000]]; // per intensity: fader, low-pass
+let recNow = null, recAsk = 0, recWant = null; // recWant: the tune playing or on its way
+function recFade(r, dur) {
+  if (!r) return;
+  const t = ctx.currentTime;
+  quiet(() => { holdParam(r.g.gain, t); r.g.gain.linearRampToValueAtTime(0, t + dur); r.src.stop(t + dur + 0.05); });
+}
+function recLevel(lvl, dur) {
+  if (!recNow) return;
+  const t = ctx.currentTime, [g, f] = recNow.loops ? REC_MIX[lvl] : REC_MIX[1];
+  quiet(() => {
+    holdParam(recNow.g.gain, t);
+    recNow.g.gain.linearRampToValueAtTime(g * REC_LEVEL, t + dur);
+    recNow.lp.frequency.setTargetAtTime(f, t, dur / 3);
+  });
+}
 function switchTo(track) {
+  if (!ctx || !chain) return;
+  const want = track && musicEnabled ? track : null;
+  if (want && want === recWant && /^(menu|battle)/.test(want)) return;
+  const ask = ++recAsk, last = recNow, sting = want && !/^(menu|battle)/.test(want);
+  recNow = null;
+  recWant = want && Rec.hasTune(want) ? want : null;
+  recFade(last, sting ? 0.25 : XFADE);
+  if (!want || !Rec.hasTune(want)) return switchSynth(track);
+  switchSynth(null);
+  Rec.tune(ctx, chain.music, want).then((r) => {
+    if (ask !== recAsk) return; // something else was asked for meanwhile
+    if (!r) { recWant = null; return switchSynth(TRACKS[track] ? track : null); }
+    recNow = r;
+    r.src.start(ctx.currentTime + 0.03);
+    recLevel(musicLvl, sting ? 0.02 : 0.6);
+  });
+}
+function switchSynth(track) {
   if (!ctx || !chain) return;
   const t = ctx.currentTime;
   const live = players.filter((p) => p.stopAt === Infinity);
@@ -2468,10 +2508,12 @@ function create() {
 
 function init() {
   try {
+    const fresh = !ctx;
     if (!create()) return false;
+    if (fresh) Rec.loadSheet(ctx);
     paused = false;
     kick();
-    if (wantTrack && musicEnabled && !players.some((p) => p.stopAt === Infinity && p.name === wantTrack)) switchTo(wantTrack);
+    if (wantTrack && musicEnabled && recWant !== wantTrack && !players.some((p) => p.stopAt === Infinity && p.name === wantTrack)) switchTo(wantTrack);
     ensureTimer();
     return true;
   } catch (e) {
@@ -2556,6 +2598,13 @@ function play(name, opts) {
       panner.connect(chain.sfx);
       dest = panner;
     }
+    if (Rec.hasEffect(name)) {
+      const v = { name, pr: d.pr, kill() { quiet(() => { v.n.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.01); v.n.src.stop(ctx.currentTime + 0.05); }); } };
+      v.n = Rec.effect(ctx, dest, name, vol, p, () => { onVoiceDone(v); quiet(() => { v.n.gain.disconnect(); if (panner) panner.disconnect(); }); });
+      voices.push(v);
+      if (d.duck) duck(d.duck[0], d.duck[1]);
+      return;
+    }
     const v = new Voice(chain, dest, ctx.currentTime + 0.003, p, onVoiceDone);
     if (panner) v.nodes.push(panner);
     v.name = name;
@@ -2583,7 +2632,7 @@ function stretch(t) {
 
 function music(track) {
   try {
-    if (track != null && !TRACKS[track]) return;
+    if (track != null && !TRACKS[track] && !Rec.hasTune(track)) return;
     wantTrack = track || null;
     if (!ctx || !chain) return;
     switchTo(wantTrack);
@@ -2598,6 +2647,7 @@ function intensity(level) {
     musicLvl = clamp(Math.round(fin(+level, 1)), 0, 2);
     if (!ctx || !chain) return;
     const t = ctx.currentTime;
+    recLevel(musicLvl, musicLvl ? 0.35 : 0.9);
     players.forEach((p) => {
       if (p.stopAt === Infinity) setLevel(p, musicLvl, t, false);
     });
@@ -2606,7 +2656,7 @@ function intensity(level) {
   }
 }
 
-const hasTrack = (name) => typeof name === 'string' && Object.prototype.hasOwnProperty.call(TRACKS, name);
+const hasTrack = (name) => typeof name === 'string' && (Rec.hasTune(name) || Object.prototype.hasOwnProperty.call(TRACKS, name));
 
 // the duck gain's planned shape: from v0 at t0 down to lvl in 40 ms, held until `hold`, back to 1 in 0.45 s
 let duckShape = null;
@@ -2666,6 +2716,10 @@ function setMusic(on) {
     chain.music.gain.linearRampToValueAtTime(musicEnabled ? MUSIC_LEVEL : 0, t + 0.25);
     if (!musicEnabled) {
       players.forEach((p) => fadeOutPlayer(p, 0.3));
+      recAsk++;
+      recWant = null;
+      recFade(recNow, 0.3);
+      recNow = null;
     } else if (wantTrack && wantTrack !== 'victory') {
       switchTo(wantTrack);
     }

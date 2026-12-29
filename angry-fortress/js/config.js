@@ -32,12 +32,13 @@ export const AMMO = {
   acorn: { r: 0.38, density: 4.2, ammo: Infinity, mul: { wood: 1.3, stone: 1.1, leaf: 1.1 }, hit: 1.0, dent: 1.0 },
   pinenut: { r: 0.34, density: 3.4, ammo: 3, mul: { wood: 2.6, stone: 0.7, leaf: 1.3, log: 1.6 }, hit: 0.95, dent: 0.85, ability: 'dash' },
   peanut: { r: 0.34, density: 3.2, ammo: 3, mul: { wood: 0.8, stone: 0.5, leaf: 3, mushroom: 0.8 }, hit: 0.7, dent: 0.6, ability: 'split' },
-  burr: { r: 0.4, density: 4.0, ammo: 2, mul: { stone: 1.2 }, hit: 0.3, ability: 'boom', blast: { r: 2.6, dmg: 38, crater: 2.6, push: 26 } },
-  walnut: { r: 0.4, density: 5.2, ammo: 2, mul: { wood: 1.2, stone: 1.3, log: 1.3 }, hit: 0.75, dent: 0.6, ability: 'pound', blast: { r: 2.0, dmg: 30, crater: 2.0, push: 18 }, drill: { depth: 2.8, r: 0.8 } },
+  burr: { r: 0.4, density: 4.0, ammo: 2, mul: { stone: 1.2 }, hit: 0.3, ability: 'boom', blast: { r: 2.6, dmg: 36, crater: 3.0, push: 26 } },
+  walnut: { r: 0.4, density: 5.2, ammo: 2, mul: { wood: 1.2, stone: 1.3, log: 1.3 }, hit: 0.75, dent: 0.6, ability: 'pound', blast: { r: 2.0, dmg: 28, crater: 2.4, push: 18 }, drill: { depth: 3.4, r: 0.85 } },
 };
 
 // Peanut kernels after the shell splits.
-export const KERNEL = { r: 0.22, density: 3.6, mul: { wood: 0.9, stone: 0.5, leaf: 3.2, mushroom: 0.8 }, hit: 0.6, blast: { r: 1.1, dmg: 9, crater: 1.0, push: 5 } };
+export const KERNEL = { r: 0.22, density: 3.6, mul: { wood: 0.9, stone: 0.5, leaf: 3.2, mushroom: 0.8 }, hit: 0.5, blast: { r: 1.1, dmg: 7, crater: 1.0, push: 5 } };
+export const KERNEL_FAN = 0.13; // radians between them
 // Nuts shaken loose from a tree canopy: small, but they hurt whoever is standing below.
 export const FALLNUT = { r: 0.2, density: 4, mul: {}, hit: 2.2 };
 
@@ -54,15 +55,27 @@ export const HIVE_BLAST = { r: 2.4, dmg: 24, crater: 0.5, push: 12 };
 export const HIT_K = 0.95;
 export const HIT_CAP = 30;
 
+// 깡 샷: once a match, a captain who has taken this much gets one much heavier shot, when they choose.
+export const KKANG_AT = 50;
+export const KKANG = { hit: 1.4, cap: 1.45, blast: 1.4, r: 1.25, crater: 1.4, dent: 1.9, drill: 1.35 };
+// The same nut, thrown with all the 깡 there is.
+export function kkangSpec(s) {
+  const o = { ...s, hit: (s.hit ?? 1) * KKANG.hit, cap: KKANG.cap };
+  if (s.dent) o.dent = s.dent * KKANG.dent;
+  if (s.blast) o.blast = { r: s.blast.r * KKANG.r, dmg: s.blast.dmg * KKANG.blast, crater: s.blast.crater * KKANG.crater, push: s.blast.push * 1.2 };
+  if (s.drill) o.drill = { depth: s.drill.depth * KKANG.drill, r: s.drill.r * 1.2 };
+  return o;
+}
+
 // Sudden death: after this many turns the cloud sea rises each turn so matches always end.
 export const FLOOD_TURN = 18;
 export const FLOOD_STEP = 1.2;
 // A cart won't drive itself over a drop deeper than this (being knocked off is another story).
 export const CLIFF_STOP = 2.2;
 // Ground thinner than this under a captain shows cracks (and the CPU smells an opening).
-export const THIN_GROUND = 2.1;
+export const THIN_GROUND = 2.8;
 // A crust thinner than this under a cart gives way the moment something hits close by.
-export const CRUMBLE = 1.5;
+export const CRUMBLE = 2.0;
 
 export const WIND_LEVELS = { off: 0, normal: 5, strong: 9 };
 

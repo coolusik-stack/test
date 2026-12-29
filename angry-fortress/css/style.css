@@ -432,10 +432,48 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 }
 .hpbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 8px; }
 .pcard.right .hpbar i { left: auto; right: 0; }
-.hpghost { background: #fff; opacity: 0.55; z-index: 1; transition: width 0.9s 0.35s ease; }
-.hpfill { z-index: 2; background: linear-gradient(180deg, #9bf58e, #3fbf45); transition: width 0.25s ease, background 0.3s; }
+.hpghost { background: #fff; opacity: 0.95; z-index: 1; transition: width 0.7s 0.45s cubic-bezier(0.5, 0, 0.8, 0.4); }
+.hpfill { z-index: 2; background: linear-gradient(180deg, #9bf58e, #3fbf45); transition: width 0.08s linear, background 0.3s; }
 .hpfill.mid { background: linear-gradient(180deg, #ffe07a, #f0a51c); }
 .hpfill.low { background: linear-gradient(180deg, #ff8e7a, #e0352a); }
+.kkbar { height: 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.kkbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff9a3a, #ffd21f); transition: width 0.4s; }
+.pcard.right .kkbar i { margin-left: auto; }
+.pcard.kkdone .kkbar { opacity: 0.25; }
+.pcard.kk .kkbar i { animation: kkglow 0.7s ease-in-out infinite alternate; }
+@keyframes kkglow { from { filter: brightness(1); } to { filter: brightness(1.5) saturate(1.4); } }
+.pfoot { flex: none; width: 24px; height: 24px; margin-left: -2px; }
+.pfoot svg { width: 100%; height: 100%; overflow: visible; }
+.pfoot .g { fill: #8fd45e; stroke: rgba(0, 0, 0, 0.55); stroke-width: 1.6; stroke-linejoin: round; }
+.pfoot .c1, .pfoot .c2 { fill: none; stroke: #3a1a10; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.pfoot.s1 .g { fill: #ffc648; }
+.pfoot.s1 .c1, .pfoot.s2 .c1, .pfoot.s2 .c2 { opacity: 1; }
+.pfoot.s2 .g { fill: #ff5a3c; }
+.pfoot.s2 { animation: shaky 0.35s linear infinite; }
+@keyframes shaky { 25% { transform: translate(1px, 0.5px) rotate(4deg); } 75% { transform: translate(-1px, -0.5px) rotate(-4deg); } }
+.kkang {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 14px);
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ffe879, #ff9a1f 75%);
+  box-shadow: 0 4px 0 var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 27px;
+  opacity: 0;
+  transform: scale(0.3);
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.kkang span { display: block; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; transform: rotate(-8deg); }
+.kkang.show { opacity: 1; transform: none; pointer-events: auto; animation: kkpulse 0.9s ease-in-out infinite; }
+.kkang.on { background: radial-gradient(circle at 50% 35%, #ff9a5a, #e0251a 75%); box-shadow: 0 0 0 5px #ffd21f, 0 0 26px 8px rgba(255, 160, 30, 0.9); }
+@keyframes kkpulse { 50% { transform: scale(1.07); } }
 .hpnum {
   position: absolute;
   inset: 0;
@@ -503,6 +541,11 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   gap: 10px;
   transition: opacity 0.25s, transform 0.25s;
 }
+/* while a finger is pulling, the bars step back: the picture needs their room for the arc */
+.hud-top > *, .hud-bottom { transition: opacity 0.2s, transform 0.25s; }
+#hud.pulling .hud-top > * { opacity: 0.22; }
+#hud.pulling .hud-bottom, #hud.finale .hud-bottom { opacity: 0; transform: translateY(30px); pointer-events: none; }
+#hud.finale .hud-top { opacity: 0; transition: opacity 0.3s; }
 .hud-bottom.off { opacity: 0.35; transform: translateY(8px); }
 .hud-bottom.off button, .hud-bottom.off .slot { pointer-events: none; }
 .movepad {
@@ -630,6 +673,8 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   white-space: nowrap;
   animation: banner 1.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
+.banner[data-kind="ko"] { top: 19%; }
+.banner[data-kind="ko"] strong { font-size: clamp(56px, 13vw, 118px); -webkit-text-stroke-width: 14px; }
 .banner strong {
   font-family: var(--display);
   font-weight: 400;
@@ -667,6 +712,8 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   animation: tip-in 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both;
   max-width: 260px;
 }
+.tip canvas { display: block; width: 176px; height: 92px; margin: 0 auto 5px; border-radius: 9px; }
+.tip span { display: block; max-width: 190px; text-align: center; font-size: 13px; line-height: 1.3; }
 .tip b { font-weight: 400; color: var(--red-2); margin-right: 4px; }
 @keyframes tip-in { from { transform: translateY(8px) scale(0.9); opacity: 0; } }
 

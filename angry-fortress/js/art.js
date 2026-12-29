@@ -7,11 +7,11 @@
 
 export const AMMO_TYPES = ['acorn', 'pinenut', 'peanut', 'burr', 'walnut'];
 export const AMMO_INFO = {
-  acorn:   { name: '도토리', desc: '묵직한 기본탄', color: '#b8702e' },
-  pinenut: { name: '잣',     desc: '터치: 초고속 돌진', color: '#f0d8a8' },
-  peanut:  { name: '땅콩',   desc: '터치: 알맹이 셋으로 분열', color: '#d9a86a' },
-  burr:    { name: '밤송이', desc: '터치: 가시 대폭발', color: '#7cb342' },
-  walnut:  { name: '호두',   desc: '터치: 내리꽂혀 땅을 뚫어요', color: '#9c6b3f' },
+  acorn:   { name: '도토리', desc: '언제나 쏠 수 있는 묵직한 한 발', color: '#b8702e' },
+  pinenut: { name: '잣',     desc: '터치하면 돌진! 나무판도 흙벽도 뚫어요', color: '#f0d8a8' },
+  peanut:  { name: '땅콩',   desc: '터치하면 셋으로! 비켜선 상대에게', color: '#d9a86a' },
+  burr:    { name: '밤송이', desc: '터치하면 대폭발! 넓게 파내요', color: '#7cb342' },
+  walnut:  { name: '호두',   desc: '터치하면 내리꽂혀 발밑을 뚫어요', color: '#9c6b3f' },
 };
 export const CART = { radius: 0.75 };
 

@@ -235,10 +235,11 @@
     <button class="hud-btn" id="btn-pause" aria-label="일시정지"><svg><use href="#i-pause"/></svg></button>
     <div class="pcard" id="pcard-0">
       <span class="pemote" hidden></span>
-      <canvas class="pface" width="96" height="96"></canvas>
+      <canvas class="pface" width="96" height="96"></canvas><i class="pfoot" role="img"><svg viewBox="0 0 24 24"><path class="g" d="M2 9h20l-2 6-3 1-2 5-4-2-4 1-3-5z"/><path class="c1" d="M9 9l2 4-1.5 3"/><path class="c2" d="M15 9l-1 3.5 2 3M5.5 9l1.5 3"/></svg></i>
       <div class="pinfo">
         <span class="pname"></span><span class="pwins"></span>
         <div class="hpbar"><i class="hpfill"></i><i class="hpghost"></i><b class="hpnum">100</b></div>
+        <div class="kkbar" aria-hidden="true"><i></i></div>
       </div>
     </div>
     <div class="hud-center">
@@ -252,10 +253,11 @@
     </div>
     <div class="pcard right" id="pcard-1">
       <span class="pemote" hidden></span>
-      <canvas class="pface" width="96" height="96"></canvas>
+      <canvas class="pface" width="96" height="96"></canvas><i class="pfoot" role="img"><svg viewBox="0 0 24 24"><path class="g" d="M2 9h20l-2 6-3 1-2 5-4-2-4 1-3-5z"/><path class="c1" d="M9 9l2 4-1.5 3"/><path class="c2" d="M15 9l-1 3.5 2 3M5.5 9l1.5 3"/></svg></i>
       <div class="pinfo">
         <span class="pname"></span><span class="pwins"></span>
         <div class="hpbar"><i class="hpfill"></i><i class="hpghost"></i><b class="hpnum">100</b></div>
+        <div class="kkbar" aria-hidden="true"><i></i></div>
       </div>
     </div>
     <button class="hud-btn" id="btn-overview" aria-label="전체 지도 보기"><svg><use href="#i-map"/></svg></button>
@@ -270,6 +272,7 @@
       <i class="mv-knob" id="mv-knob"></i>
     </div>
     <div class="hint" id="hint"></div>
+    <button class="kkang" id="btn-kkang" aria-label="깡 샷: 한 판에 한 번, 훨씬 센 한 방" hidden><span>깡!</span></button>
     <div class="ammo" id="ammo"></div>
   </div>
   <div class="banner" id="banner" hidden><strong id="banner-text"></strong><span id="banner-sub"></span></div>

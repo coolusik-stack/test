@@ -6,7 +6,7 @@ import { FX } from './fx.js';
 import { Camera } from './camera.js';
 import * as Art from './art.js';
 import Sound from './audio.js';
-import { planShot, planMove } from './ai.js';
+import { planShot, planMove, dashNow } from './ai.js';
 import { Forest } from './obstacles.js';
 import { Haptics } from './haptics.js';
 import { ForestEvents } from './events.js';
@@ -18,7 +18,7 @@ import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './s
 import {
   GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
   MAT, AMMO, KERNEL, POUND_SPEED, HIVE_BLAST, SUPPLY, WIND_LEVELS, TEAM, HIT_K, HIT_CAP, FLOOD_TURN, FLOOD_STEP,
-  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST,
+  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec,
 } from './config.js';
 
 const planck = window.planck;
@@ -26,6 +26,7 @@ const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hi
 const HIT_SFX = { wood: 'hit_wood', stone: 'hit_stone', leaf: 'rustle', hive: 'hit_wood', mushroom: 'boing', crate: 'hit_wood', log: 'hit_wood', trunk: 'hit_wood' };
 const BREAK_FX = { wood: 'wood', stone: 'stone', leaf: 'leaf', hive: 'honey', mushroom: 'dust', crate: 'wood', log: 'wood', trunk: 'wood' };
 const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop']);
+const SOFT = new Set(['leaf', 'wood', 'crate', 'hive']); // what a dashing pine nut goes through
 const PASSABLE = new Set(['block', 'stump', 'bumper', 'tree']); // on the middle line: missed from the side (side.js)
 const FUR = ['#d9642c', '#8a8580']; // captain fur colours for tufts that fly off on hits
 const V = (x, y) => planck.Vec2(x, y);
@@ -51,6 +52,8 @@ export class Game {
     this.acc = 0;
     this.timeScale = 1;
     this.slowT = 0;
+    this.freezeT = 0; // a beat of stillness on a hit (looks only: the ticks just wait)
+    this.finale = null; // the K.O. scene: { loser, winner, t, dir }
     this.state = 'intro';
     this.stateT = 0;
     this.turn = 0;
@@ -150,6 +153,8 @@ export class Game {
         edge: false, // standing at a cliff over the clouds (looks only)
         lastTrail: [],
         dmgAcc: 0,
+        took: 0, // damage taken this match
+        kk: 0, // 깡 샷: 0 not yet, 1 ready, 2 armed for the next shot, 3 used
         dmgT: 0,
         moveSoundT: 0,
         mood: 'normal',
@@ -248,7 +253,7 @@ export class Game {
       }
       const other = pr === a ? b : a;
       const P = pr.ref;
-      if (P.past && P.past.has(other.ref || other)) contact.setEnabled(false);
+      if ((P.past && P.past.has(other.ref || other)) || (P.boring && other.kind === 'terrain')) contact.setEnabled(false);
       else if (other.kind === 'captain' && other.ref === P.owner && P.t < 0.45) contact.setEnabled(false);
     });
     w.on('begin-contact', (contact) => {
@@ -283,6 +288,16 @@ export class Game {
         }
         if (o.kind === 'captain' && o.ref === P.owner && P.t < 0.45) continue;
         if (PASSABLE.has(o.kind) && nutPasses(P.z, o.kind)) { (P.past ||= new Set()).add(o.ref || o); continue; } // flies by in front of it (or behind)
+        // a pine nut at full dash goes through planks and leaves, and through a thin bank of earth
+        if (P.bolt && !P.firstHit) {
+          if (o.kind === 'block' && SOFT.has(o.ref.mat)) {
+            (P.past ||= new Set()).add(o.ref);
+            const B = o.ref;
+            this.afterStep.push(() => { if (!B.dead) { B.lastHitBy = P.owner.id; this._damageBlock(B, 999, true); } });
+            continue;
+          }
+          if (o.kind === 'terrain') { if (!P.boring) { P.boring = true; this.afterStep.push(() => this._bore(P)); } continue; }
+        }
         const vel = P.body.getLinearVelocity();
         const speed = Math.hypot(vel.x, vel.y);
         if (!P.firstHit && o.kind !== 'bumper') { // a toadstool bounce keeps the nut "in flight"
@@ -291,6 +306,7 @@ export class Game {
           P.squash = 0.22;
           P.impactSpeed = speed;
           const pos = P.body.getPosition();
+          if (P === this.lead && this.shotAim) P.owner.lastShot = { x: pos.x, y: pos.y, z: P.z, ...this.shotAim };
           if (P.kind === 'kernel') {
             this.blastQueue.push({ x: pos.x, y: pos.y, spec: P.spec.blast, owner: P.owner, proj: P, kind: 'kernel' });
           } else if (P.pound) {
@@ -364,10 +380,11 @@ export class Game {
       if (o.kind === 'proj') {
         const P = o.ref;
         if (P.owner === p && P.t < 0.45) return;
-        const room = HIT_CAP - (P.dealt || 0);
+        const room = HIT_CAP * (P.spec.cap || 1) - (P.dealt || 0);
         dmg = Math.min(room, Math.max(0, imp - 1.5) * HIT_K * (P.spec.hit ?? 1));
         P.dealt = (P.dealt || 0) + dmg;
         p.projHitT = this.simT;
+        P.touchT ??= P.hitT; // it has done its work: gone in half a second
         if (dmg > 4) {
           p.hurtT = 1;
           const pos = p.body.getPosition();
@@ -427,13 +444,16 @@ export class Game {
     dmg = Math.min(dmg, p.hp);
     if (dmg >= 1.5) this._hap(this.isMine(p) ? 'hurt' : 'hit', dmg);
     p.hp -= dmg;
+    p.took += dmg;
+    if (p.took >= KKANG_AT && !p.kk && p.hp > 0.01 && !this.opts.calm) { p.kk = 1; this.emit('hud'); }
     p.dmgAcc += dmg;
-    if (p.dmgT <= 0) p.dmgT = 0.3;
+    if (p.dmgT <= 0) p.dmgT = 0.07;
     p.hurtT = Math.max(p.hurtT, clamp(dmg / 20, 0.4, 1));
     if (attacker && attacker !== p) {
       attacker.stats.dmg += dmg;
       attacker.turnDmg = (attacker.turnDmg || 0) + dmg;
     }
+    this._blow(p, dmg, attacker);
     if (dmg >= 12) {
       this.fx.shake(0.12 + dmg * 0.006);
       if (dmg >= 25) this.slowmo(0.35);
@@ -447,10 +467,51 @@ export class Game {
     const enemy = this.players[1 - p.id];
     if (!enemy.dead) { enemy.mood = 'happy'; enemy.moodT = 1.8; }
     if (dmg >= 6 && this.crew) {
-      this.crew.react(p, 'hurt', { dmg });
+      if (p.hp > 0.01) this.crew.react(p, 'hurt', { dmg });
       if (attacker && attacker !== p) this.crew.react(attacker, 'hit');
     }
     if (p.hp <= 0.01) this._kill(p, false);
+  }
+
+  // How a hit lands, by weight: the world holds its breath for 50, 90 or 130 ms, the cart rocks back,
+  // and bits come off it.
+  _blow(p, dmg, attacker) {
+    if (dmg < 3) return;
+    const pos = p.body.getPosition(), from = attacker && attacker !== p ? attacker.body.getPosition().x : pos.x - p.facing;
+    const k = clamp(dmg / 28, 0.15, 1), dir = Math.sign(pos.x - from) || 1;
+    p.rock = { dir, k: Math.max(k, p.rock && this.time - p.rock.t < 0.2 ? p.rock.k : 0), t: this.time };
+    if (dmg >= 6 && !this.silent) {
+      const hold = dmg >= 25 ? 0.13 : dmg >= 15 ? 0.09 : 0.05;
+      if (this.time - (this._heldAt ?? -9) > 0.4) { this.freezeT = hold; this._heldAt = this.time; }
+      this.fx.burst(pos.x, pos.y + 0.2, 'wood', dmg >= 25 ? 7 : dmg >= 15 ? 4 : 2, { speed: 4 + 4 * k, z: p.z, dir: Math.PI / 2 + dir * -0.5, spread: 0.4 });
+      if (dmg >= 15) this.fx.add({ x: pos.x, y: pos.y + 0.6, z: p.z, vx: 0, vy: 0, type: 'ring', life: 0.3, size: 0.5, grow: 4 + 5 * k, color: 'rgba(255,255,255,0.9)', g: 0, drag: 0 });
+    }
+  }
+
+  // The last scene. Knocked out: stillness, the captain thrown out of the cart, "K.O.!", then the
+  // winner's dance; over the edge: straight from the fall to the dance. Looks only.
+  _tickFinale(dt) {
+    const F = this.finale, was = F.t;
+    F.t += dt;
+    this.fx.flash = Math.max(0, this.fx.flash - dt * 4); // (slow motion must not hold a white screen)
+    if (F.t > 1.9 && (F.conf = (F.conf || 0) - dt) <= 0) {
+      F.conf = 0.28;
+      const q = F.winner.body.getPosition();
+      this.fx.burst(q.x + (Math.random() - 0.5) * 5, q.y + 4.2, 'leaf', 5, { speed: 2.5, z: 0.8, jitter: 2 });
+      this.fx.burst(q.x + (Math.random() - 0.5) * 3, q.y + 2.6, 'star', 2, { speed: 3, z: 0.6 });
+    }
+    const at = (s) => was < s && F.t >= s;
+    if (!F.fell && at(0.4)) this.emit('ko', { player: F.loser.id });
+    if (at(1.9)) this._celebrate(F.winner);
+  }
+
+  _celebrate(winner) {
+    if (this.celebrated) return;
+    this.celebrated = true;
+    for (const p of this.players) this.crew?.react(p, p === winner ? 'win' : 'lose');
+    const humanWon = winner && !winner.isAI;
+    this._sfx(winner ? (this.opts.mode === 'cpu' && !humanWon ? 'lose' : 'win') : 'lose');
+    if (winner) { winner.mood = 'happy'; winner.moodT = 99; this._sfx('cheer'); }
   }
 
   _kill(p, fell) {
@@ -458,7 +519,9 @@ export class Game {
     p.dead = true;
     p.hp = 0;
     p.fell = fell;
-    const pos = p.body.getPosition();
+    const pos = p.body.getPosition(), other = this.players[1 - p.id];
+    p.koT = this.time;
+    this.finale = other.dead || this.opts.demo ? null : { loser: p, winner: other, t: fell ? 0.5 : 0, fell, dir: (p.rock && this.time - p.rock.t < 0.3 && p.rock.dir) || -p.facing };
     if (fell) {
       // swallowed by the clouds
       this._sfx('poof', { vol: 1 });
@@ -472,7 +535,8 @@ export class Game {
       this.fx.burst(pos.x, pos.y + 0.5, 'fur', 16, { color: FUR[p.team], speed: 7 });
       this.fx.burst(pos.x, pos.y + 1.0, 'nutbit', 6, { speed: 6, dir: Math.PI / 2 });
       this.fx.burst(pos.x, pos.y + 1.4, 'star', 8, { speed: 5 });
-      this.fx.text(pos.x, pos.y + 2.6, 'K.O.!', '#ffe45c', 1.4, { life: 1.8 });
+      if (!this.silent) { this.freezeT = 0.14; this._heldAt = this.time; this.fx.flash = 0.6; }
+      this.crew?.react(p, 'ko');
     }
     this.slowmo(0.8);
     this._hap('ko', this.isMine(p));
@@ -600,6 +664,43 @@ export class Game {
   }
 
   // The walnut bit into the ground: bore a shaft straight down, then burst at the bottom.
+  // The pine nut meets the ground at full dash: out the other side if the bank is thin enough, else it
+  // digs in and is spent.
+  _bore(P) {
+    P.boring = false;
+    if (P.dead) return;
+    const pos = P.body.getPosition(), v = P.body.getLinearVelocity(), sp = Math.hypot(v.x, v.y) || 1, dx = v.x / sp, dy = v.y / sp, t = this.terrain;
+    let into = null, out = null;
+    for (let d = 0; d < 2.6; d += 0.1) {
+      const s = t.solid(pos.x + dx * d, pos.y + dy * d);
+      if (s && into == null) into = d;
+      if (!s && into != null) { out = d; break; }
+      if (into == null && d > 1) break;
+    }
+    if (into == null) return; // only brushed it
+    const len = out == null ? 9 : out - into, through = len <= P.bolt, end = through ? out + 0.2 : into + 0.8, list = [];
+    for (let d = into; d <= end; d += 0.35) list.push([pos.x + dx * d, pos.y + dy * d, through ? 0.46 : 0.6]);
+    const weak = this._weakFooting(pos.x + dx * end * 0.5, pos.y + dy * end * 0.5, end + 0.8);
+    t.carveMany(list);
+    this._crumble(weak);
+    this._wakeAround(pos.x + dx * end * 0.5, pos.y + dy * end * 0.5, end + 2);
+    this.fx.burst(pos.x + dx * into, pos.y + dy * into, 'dirt', 10, { speed: 6, color: this.theme.ground.dirtDark, z: P.z });
+    this._sfx('drill', { vol: 0.5, pitch: 1.6 });
+    this._hap('dent');
+    if (through) {
+      P.bolt -= len;
+      P.body.setPosition(V(pos.x + dx * (out + 0.45), pos.y + dy * (out + 0.45)));
+      P.body.setLinearVelocity(V(v.x * 0.88, v.y * 0.88));
+      this.fx.burst(pos.x + dx * out, pos.y + dy * out, 'dirt', 12, { speed: 8, dir: Math.atan2(dy, dx), spread: 0.3, color: this.theme.ground.dirt, z: P.z });
+      return;
+    }
+    P.bolt = 0;
+    P.firstHit = true;
+    P.hitT = 0;
+    if (P === this.lead && this.shotAim) P.owner.lastShot = { x: pos.x, y: pos.y, z: P.z, ...this.shotAim };
+    P.body.setLinearVelocity(V(-v.x * 0.08, 3));
+  }
+
   _drill(P) {
     if (P.dead || P.drilling) return;
     const { depth, r } = P.spec.drill;
@@ -694,14 +795,29 @@ export class Game {
     const p = this.players[this.turn];
     const type = p.sel;
     p.ammo[type]--;
-    const spec = AMMO[type];
+    const kk = p.kk === 2, spec = kk ? kkangSpec(AMMO[type]) : AMMO[type];
     const rest = this.restPos(p);
     const v = power * VMAX;
     const vx = Math.cos(angle) * v, vy = Math.sin(angle) * v;
     if (Math.abs(vx) > 0.5) p.facing = vx > 0 ? 1 : -1;
     this.line = this.shotDepth(p);
+    p.lastShot = null;
+    this.shotAim = { deg: Math.round((Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle))) * 180) / Math.PI), pw: Math.round(power * 100) };
     const P = this._spawnProjectile('nut', type, spec, p, rest.x, rest.y, vx, vy);
     this.lead = P;
+    P.kk = kk;
+    if (kk) {
+      p.kk = 3;
+      this.kkangUsed = (this.kkangUsed || 0) + 1;
+      const q = p.body.getPosition();
+      this.fx.text(q.x, q.y + 2.8, '깡!!!', '#ffd21f', 2.1, { life: 1.3 });
+      this.fx.burst(q.x, q.y + 0.6, 'spark', 22, { speed: 9, z: p.z });
+      this.fx.add({ x: q.x, y: q.y + 0.6, z: p.z, vx: 0, vy: 0, type: 'ring', life: 0.45, size: 0.6, grow: 16, color: 'rgba(255,210,60,0.95)', g: 0, drag: 0 });
+      this.fx.shake(0.35);
+      this._sfx('kkang', { vol: 1.6, pitch: 0.8 });
+      this._sfx('explode_small', { vol: 0.8, pitch: 1.2 });
+      this._hap('boom', 2);
+    }
     this.events.onLaunch();
     const target = this.players[1 - this.turn];
     this.shotTargetHp = target.hp;
@@ -762,6 +878,7 @@ export class Game {
       const ns = Math.max(sp * 2.1, 32);
       P.body.setLinearVelocity(V((vel.x / sp) * ns, (vel.y / sp) * ns));
       P.dash = 0.5;
+      P.bolt = 1.2; // metres of earth it can still go through
       this._sfx('dash');
       this.fx.burst(pos.x, pos.y, 'spark', 10, { speed: 6 });
       this.fx.add({ x: pos.x, y: pos.y, vx: 0, vy: 0, type: 'ring', life: 0.35, size: 0.3, grow: 3, color: 'rgba(255,240,150,0.9)', g: 0, drag: 0 });
@@ -770,9 +887,10 @@ export class Game {
       this.killQueue.push(P.body);
       // the shell cracks open and three kernels fan out
       const base = Math.atan2(vel.y, vel.x);
-      for (const da of [-0.2, 0, 0.2]) {
-        const m = this._spawnProjectile('kernel', 'kernel', KERNEL, P.owner, pos.x, pos.y, Math.cos(base + da) * sp, Math.sin(base + da) * sp);
+      for (const da of [-KERNEL_FAN, 0, KERNEL_FAN]) {
+        const m = this._spawnProjectile('kernel', 'kernel', P.kk ? kkangSpec(KERNEL) : KERNEL, P.owner, pos.x, pos.y, Math.cos(base + da) * sp, Math.sin(base + da) * sp);
         m.t = 1;
+        m.kk = P.kk;
         if (da === 0) this.lead = m;
       }
       this._sfx('crack');
@@ -953,15 +1071,11 @@ export class Game {
     this.over = true;
     this.winner = winner;
     this.fallcam = null;
-    for (const p of this.players) this.crew?.react(p, p === winner ? 'win' : 'lose');
     this.setState('over');
-    const humanWon = winner && !winner.isAI;
-    this._sfx(winner ? (this.opts.mode === 'cpu' && !humanWon ? 'lose' : 'win') : 'lose');
+    if (!this.finale || this.finale.t >= 1.9) this._celebrate(winner);
     if (winner) {
       const pos = winner.body.getPosition();
       this.cam.focus(pos.x, pos.y + 2, this.cam.baseZoom * 1.25, 2);
-      winner.mood = 'happy';
-      winner.moodT = 99;
     }
     this.overSent = false;
   }
@@ -998,7 +1112,7 @@ export class Game {
     const P = this.players.map((p) => {
       const b = p.body, pos = b.getPosition(), v = b.getLinearVelocity();
       return [q4(pos.x), q4(pos.y), q3(v.x), q3(v.y), q2(p.hp), (p.dead ? 1 : 0) | (p.fell ? 2 : 0) | (b.isAwake() ? 4 : 0),
-        p.facing, q2(p.stamina), AMMO_KEYS.map((k) => (p.ammo[k] === Infinity ? -1 : p.ammo[k])), p.stats.shots, p.stats.hits, q2(p.stats.dmg), p.stats.blocks, AMMO_KEYS.indexOf(p.sel), q3(p.z)];
+        p.facing, q2(p.stamina), AMMO_KEYS.map((k) => (p.ammo[k] === Infinity ? -1 : p.ammo[k])), p.stats.shots, p.stats.hits, q2(p.stats.dmg), p.stats.blocks, AMMO_KEYS.indexOf(p.sel), q3(p.z), q2(p.took), p.kk];
     });
     const B = [], S = {};
     for (const blk of this.blocks) {
@@ -1061,6 +1175,8 @@ export class Game {
       p.stats.shots = e[9]; p.stats.hits = e[10]; p.stats.dmg = e[11] / 100; p.stats.blocks = e[12];
       if (e[13] >= 0) p.sel = AMMO_KEYS[e[13]];
       p.z = p.lane = (e[14] || 0) / 1e3;
+      p.took = (e[15] || 0) / 100;
+      p.kk = e[16] || 0;
       p.moveDir = p.sideDir = 0;
       p.moving = false;
       p.turnDmg = 0;
@@ -1214,6 +1330,7 @@ export class Game {
 
   pointerDown(id, sx, sy) {
     if (this.paused) return;
+    if (this.finale && this.finale.t > 0.9) { this.finale.t = Math.max(this.finale.t, 4.4); return; } // seen it: on to the result
     this.pointers.set(id, { x: sx, y: sy, sx, sy, t: performance.now() });
     if (this.pointers.size === 2) {
       // pinch: cancel aiming
@@ -1228,7 +1345,7 @@ export class Game {
     }
     if (this.canControl() && this.r3d) {
       // in 3D, pull from wherever you touch: no hunting for the sling with a thumb
-      this.aim = { id, sx, sy, px: sx, py: sy, power: 0, angle: 0 };
+      this.aim = { id, sx, sy, px: sx, py: sy, power: 0, angle: 0, basis: {} };
       this.cam.manual = 0;
       this.emit('aimstart');
       this._sfx('tap', { vol: 0.4 });
@@ -1322,7 +1439,7 @@ export class Game {
     a.power = clamp(d / pullPx, 0, 1);
     // launch direction is opposite of the pull, screen y down → world y up
     const p = this.players[this.turn];
-    a.angle = this.r3d ? this.r3d.aimAngle(this.restPos(p), dx, dy) : Math.atan2(dy, -dx);
+    a.angle = this.r3d ? this.r3d.aimAngle(this.restPos(p), dx, dy, a.basis) : Math.atan2(dy, -dx);
     if (a.power > 0.08) {
       const vx = Math.cos(a.angle);
       if (Math.abs(vx) > 0.2) p.facing = vx > 0 ? 1 : -1;
@@ -1343,6 +1460,15 @@ export class Game {
     p.moveDir = dir;
     p.sideDir = side;
     if (dir) p.facing = dir;
+  }
+
+  // Put the 깡 into the next shot, or take it back out.
+  toggleKkang() {
+    const p = this.players[this.turn];
+    if (!this.canControl() || (p.kk !== 1 && p.kk !== 2)) return;
+    p.kk = 3 - p.kk;
+    if (p.kk === 2) { this._sfx('kkang', { vol: 1.2 }); this._sfx('ability', { vol: 0.6 }); this._hap('ability', 'boom'); this.crew?.react(p, 'turn'); } else this._sfx('back');
+    this.emit('hud');
   }
 
   selectBird(type) {
@@ -1367,7 +1493,9 @@ export class Game {
       this.slowScale = 0.3;
       this.timeScale = lerp(this.timeScale, 1, 0.15);
     }
-    const dt = realDt * this.timeScale;
+    const dt = this.freezeT > 0 ? 0 : realDt * this.timeScale;
+    this.freezeT = Math.max(0, this.freezeT - realDt);
+    if (this.finale) this._tickFinale(realDt);
     this.time += realDt;
     this.stateT += dt;
     this._updateState(dt, realDt);
@@ -1405,7 +1533,7 @@ export class Game {
       P.t += dt;
       if (P.caught > 0) { this.forest.holdCaught(P, dt); continue; }
       if (!P.firstHit && P.kind !== 'fallnut' && this.line) P.z = this.line(P.body.getPosition().x);
-      if (!P.firstHit && this.wind) {
+      if (!P.firstHit && this.wind && !P.bolt) {
         const m = P.body.getMass();
         P.body.applyForceToCenter(V(this.wind * WIND_ACC * m, 0), true);
       }
@@ -1609,7 +1737,7 @@ export class Game {
       if (P.firstHit) {
         P.hitT += dt;
         P.slowT = sp < 0.7 ? P.slowT + dt : 0;
-        const done = (P.kind === 'nut' || P.kind === 'fallnut') && !(P.kind === 'nut' && P.type === 'burr') && (P.slowT > 0.6 || P.hitT > 4.5);
+        const done = (P.kind === 'nut' || P.kind === 'fallnut') && !(P.kind === 'nut' && P.type === 'burr') && (P.slowT > 0.35 || P.hitT > 2 || (P.touchT != null && P.hitT > P.touchT + 0.5) || (P.hitT > 0.3 && sp < 2.5 && !this._captainNear(pos, 2)));
         const blackDone = P.kind === 'nut' && P.type === 'burr' && P.fuse === 0 && P.hitT > 3;
         if (done || blackDone) this._poof(P);
       } else if (P.t > 14 || this.shotTick > 16 * 60) {
@@ -1629,6 +1757,10 @@ export class Game {
       const alive = this.projectiles.filter((q) => !q.dead);
       this.lead = alive[0] || null;
     }
+  }
+
+  _captainNear(pos, r) {
+    return this.players.some((p) => { const q = p.body.getPosition(); return !p.dead && Math.hypot(q.x - pos.x, q.y - pos.y) < r; });
   }
 
   // Something sank into the cloud sea.
@@ -1698,6 +1830,7 @@ export class Game {
         if (!this.aiPlan && this.stateT > 0.5) {
           this.aiPlan = planShot(this, p, this.opts.difficulty || 'normal');
           p.sel = this.aiPlan.type;
+          if (p.kk === 1 && (this.aiPlan.dmg > 10 || p.hp < 35)) { p.kk = 2; this._sfx('kkang', { vol: 1 }); }
           this._sfx('select');
           this.emit('hud');
         }
@@ -1755,7 +1888,11 @@ export class Game {
       }
       case 'flight': {
         // AI ability timing
-        if (p.isAI && this.aiAbilityAt != null && this.stateT >= this.aiAbilityAt) {
+        if (p.isAI && this.aiAbilityAt != null && this.lead && this.lead.type === 'pinenut' && !this.lead.used) {
+          const near = this.lead.t > this.aiAbilityAt - 0.35;
+          if (near && dashNow(this, this.lead, this.players[1 - this.turn])) { this.aiAbilityAt = null; this.activateAbility(true); }
+          else if (this.lead.t > this.aiAbilityAt + 0.6) this.aiAbilityAt = null;
+        } else if (p.isAI && this.aiAbilityAt != null && this.stateT >= this.aiAbilityAt) {
           this.aiAbilityAt = null;
           this.activateAbility(true);
         }
@@ -1766,7 +1903,7 @@ export class Game {
         break;
       }
       case 'over': {
-        if (!this.overSent && this.stateT > 1.6) {
+        if (!this.overSent && (this.finale ? this.finale.t > 4.3 && this.stateT > 0.2 : this.stateT > 1.6)) {
           this.overSent = true;
           this.emit('over', this.result());
         }
@@ -1809,12 +1946,15 @@ export class Game {
       p.shownHp = lerp(p.shownHp, p.hp, 1 - Math.exp(-6 * realDt));
       if (p.dmgT > 0) {
         p.dmgT -= realDt;
+        if (p.dead) p.dmgAcc = 0; // the K.O. says it all
         if (p.dmgT <= 0 && p.dmgAcc > 0.5) {
-          const pos = p.body.getPosition();
-          const n = Math.round(p.dmgAcc);
-          const big = n >= 25;
-          this.fx.text(pos.x, pos.y + 2.2, '-' + n, big ? '#ff4a3d' : '#fff', big ? 1.35 : 1.0, { life: 1.5 });
-          if (big) this.fx.text(pos.x, pos.y + 3.3, n >= 35 ? '치명타!' : '명중!', '#ffe45c', 0.9, { life: 1.4, vy: 1.5 });
+          const pos = p.body.getPosition(), T = p.dmgText;
+          const more = T && T.life > T.max - 1.1 ? T.n : 0; // still the same blow: one number, going up
+          const n = Math.round(p.dmgAcc + more), big = n >= 25;
+          if (more) T.life = 0;
+          this.fx.text(pos.x, pos.y + 2.2, '-' + n, big ? '#ff4a3d' : n >= 15 ? '#ffd23f' : '#fff', clamp(0.7 + n * 0.03, 0.75, 1.8), { life: 1.5 });
+          p.dmgText = Object.assign(this.fx.texts[this.fx.texts.length - 1], { n });
+          if (n >= 35 && !more) this.fx.text(pos.x, pos.y + 4.1, '치명타!', '#ffe45c', 0.9, { life: 1.4 });
           p.dmgAcc = 0;
           this.emit('hud');
         }
@@ -2053,7 +2193,7 @@ export class Game {
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!this.opts.demo) this.r3d.overlay(ctx, dpr, W, H);
       this._drawScreenFx(ctx, W, H, dpr);
-      if (!this.silent) this._drawOffscreen(ctx, dpr);
+      if (!this.silent && !this.finale) this._drawOffscreen(ctx, dpr);
       return;
     }
     this.scene.drawBack(ctx, cam, W, H, dpr, this.time);
@@ -2355,10 +2495,13 @@ export class Game {
     const G = this.guidePoints(p);
     if (G) {
       G.pts.forEach(([x, y], i) => {
-        const k = 1 - (i + 1) / G.max;
-        ctx.fillStyle = `rgba(255,255,255,${0.25 + k * 0.7})`;
+        const k = 1 - (i + 1) / G.max, px = (3 + 3 * k) / this.cam.zoom;
+        ctx.fillStyle = '#fff3d0';
+        ctx.strokeStyle = '#3a2216';
+        ctx.lineWidth = 3.4 / this.cam.zoom;
         ctx.beginPath();
-        ctx.arc(x, -y, 0.06 + k * 0.08, 0, TAU);
+        ctx.arc(x, -y, px, 0, TAU);
+        ctx.stroke();
         ctx.fill();
       });
       if (G.hit) {
@@ -2372,7 +2515,34 @@ export class Game {
         ctx.stroke();
       }
     }
+    if (p.lastShot && !p.isAI && !p.remote) this._drawLastShot(ctx, p.lastShot);
     this._drawAimLabel(ctx, p);
+  }
+
+  // the last shot's landing place, marked in the air trail's own colour
+  _drawLastShot(ctx, L) {
+    const z = this.cam.zoom;
+    ctx.save();
+    ctx.translate(L.x, -L.y);
+    ctx.scale(1 / z, 1 / z);
+    ctx.lineCap = 'round';
+    for (const [w, c] of [[7, 'rgba(43,26,18,0.75)'], [3.4, '#fff3d0']]) {
+      ctx.lineWidth = w;
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(-7, -7); ctx.lineTo(7, 7); ctx.moveTo(7, -7); ctx.lineTo(-7, 7);
+      ctx.stroke();
+    }
+    ctx.font = '600 12px Jua, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const s = `지난번 ${L.deg}° · ${L.pw}%`, w = ctx.measureText(s).width + 14;
+    ctx.fillStyle = 'rgba(25,18,30,0.62)';
+    roundRect(ctx, -w / 2, -34, w, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = '#fff3d0';
+    ctx.fillText(s, 0, -23);
+    ctx.restore();
   }
 
   // power / angle label
