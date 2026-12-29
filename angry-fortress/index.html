@@ -167,7 +167,7 @@
         <button class="link-btn" id="shop-restore" hidden>구매 복원</button>
       </div>
       <div class="closet-side">
-        <div class="seg closet-tabs" id="closet-tabs"><button data-k="who">대장</button><button data-k="hat">모자</button><button data-k="cart">수레</button><button data-k="trail">발사 자국</button></div>
+        <div class="seg closet-tabs" id="closet-tabs"><button data-k="who">대장</button><button data-k="hat">모자</button><button data-k="cart">수레</button><button data-k="trail">자국</button><button data-k="badge">배지</button></div>
         <div class="closet-items" id="closet-items"></div>
         <p class="closet-note" id="closet-note">별은 깡단 원정에서 모아요</p>
       </div>
@@ -364,11 +364,13 @@
     <p id="result-sub"></p>
     <div class="stars" id="stars"><i></i><i></i><i></i></div>
     <p class="daily-row" id="daily-row" hidden></p>
+    <ol class="week" id="daily-week" aria-label="지난 이레" hidden></ol>
     <ol class="goals result-goals" id="result-goals" hidden></ol>
     <table class="stats" id="stats"></table>
     <div class="unlock-note" id="unlock-note" hidden></div>
     <p class="rematch-note" id="rematch-note" hidden></p>
     </div>
+    <div class="goalbar" id="goalbar" hidden><b></b><span></span><i><u></u></i><em></em></div>
     <div class="menu-row">
       <button class="btn btn-yellow" id="btn-again"><svg><use href="#i-redo"/></svg><span id="again-label">한 판 더</span></button>
       <button class="btn btn-cream" id="btn-menu"><svg><use href="#i-home"/></svg>메뉴로</button>

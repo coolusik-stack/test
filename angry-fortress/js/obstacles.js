@@ -431,6 +431,7 @@ export class Forest {
   }
 
   _topple(tree, dir) {
+    if (this.g.state === 'flight' || this.g.state === 'settle') this.g._tally('trees', this.g.players[this.g.turn]);
     const g = this.g;
     if (tree.body) { g.world.destroyBody(tree.body); tree.body = null; }
     if (tree.canopy) { g.world.destroyBody(tree.canopy); tree.canopy = null; }

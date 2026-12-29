@@ -98,6 +98,49 @@ def crown_mesh(name, blobs, n, size, core=0.8, tiers=False, squash=1.0, seed=1, 
     return o
 
 
+def pine_mesh(name, tiers, tip, budget, res, lobes=9, seed=3):
+    """A pine as a toy-maker would cut it: thick skirts of rounded, drooping lobes, one above the other.
+    tiers: [(height of the hem, how wide, how tall)]. All solid, so its outline is as smooth as a captain's."""
+    rng = np.random.default_rng(seed)
+    s, owner = Sculpt(), []
+    for k, (z, r, h) in enumerate(tiers):
+        n = max(6, round(lobes - k * 0.5))
+        s.add(cone((0, 0, z + h * 0.18), (0, 0, z + h), r * 0.5, r * 0.16), '#ffffff', 0.1 * r)
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5 * (k % 2) + rng.uniform(-0.1, 0.1)) / n
+            q, d = r * rng.uniform(0.9, 1.06), np.array((math.cos(a), math.sin(a), 0))
+            fat = 2.1 * r / n
+            s.add(cone(tuple(d * q * 0.2 + (0, 0, z + h * 0.62)), tuple(d * (q - fat * 0.7) + (0, 0, z + rng.uniform(-0.05, 0.05) * h)), fat * 0.8, fat * 0.66), "#ffffff", 0.085 * r)
+            owner.append((d * q * 0.7 + (0, 0, z + h * 0.2), rng.uniform(0, 1), k))
+    s.add(cone((0, 0, tip[0]), (0, 0, tip[1]), tip[2], tip[2] * 0.35), '#ffffff', 0.12)
+    v, f = s.mesh(res)
+    ob = reduce_to(mesh_object(name + 'hi', v, f), budget, name)
+    P = np.array([q.co for q in ob.data.vertices])
+    N = s.normals(P, res * 0.6)
+    C, T = np.array([o[0] for o in owner]), np.array([o[1] for o in owner])
+    near = np.argmin(((P[:, None] - C[None]) ** 2).sum(2), 1)
+    zlo, zhi = P[:, 2].min(), P[:, 2].max()
+    up, h = np.clip(N[:, 2] * 0.5 + 0.5, 0, 1), (P[:, 2] - zlo) / (zhi - zlo)
+    out = np.hypot(P[:, 0], P[:, 1])
+    rim = np.clip(out / (np.interp(P[:, 2], [t[0] for t in tiers], [t[1] for t in tiers]) + 1e-6), 0, 1)
+    shade = np.clip(0.2 + 0.66 * up ** 1.3 + 0.2 * h + 0.12 * rim, 0, 1)
+    tone = np.clip(0.14 + 0.28 * h + 0.24 * T[near] + 0.62 * rim * up, 0, 1)
+    me = ob.data
+    uv = me.uv_layers.new(name='UVMap')
+    uv.data.foreach_set('uv', np.full(len(me.loops) * 2, 0.5, np.float32))
+    a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    a.data.foreach_set('color', np.stack([shade, h * 0.6, tone, np.ones(len(P))], 1).astype(np.float32).ravel())
+    me.color_attributes.active_color = a
+    me.shade_smooth()
+    me.normals_split_custom_set_from_vertices([tuple(x) for x in N])
+    me.materials.clear()
+    me.materials.append(bpy.data.materials.get('leaves') or vcol_material('leaves'))
+    if bpy.data.objects.get(name + 'hi'):
+        bpy.data.objects.remove(bpy.data.objects[name + 'hi'])
+    print(name, len(P), 'points', tris(ob), 'tris')
+    return ob
+
+
 def crowns():
     R = 2.15  # a tree's crown, centred on the origin
     out = []
@@ -105,22 +148,12 @@ def crowns():
     out.append(crown_mesh('crown_round', round_, 150, 0.95, seed=1))
     tall = [((0, 0, -0.4), (1.45, 1.35, 1.0)), ((0.1, 0, 0.5), (1.2, 1.1, 1.1)), ((-0.1, 0, 1.4), (0.75, 0.7, 0.9)), ((-0.95, 0.3, -0.5), 0.8), ((0.95, -0.3, -0.45), 0.85)]
     out.append(crown_mesh('crown_tall', tall, 150, 0.92, seed=2))
-    # pines: skirts of needles, one above the other; from the bottom skirt (z = 0) to the tip
-    tiers = []
-    for k in range(5):
-        z, r = 0.25 + k * 0.72, 1.62 - k * 0.29
-        tiers.append(((0, 0, z), (r, r, 0.42)))
-    tiers.append(((0, 0, 3.9), (0.24, 0.24, 0.5)))
-    out.append(crown_mesh('crown_pine', tiers, 190, 0.98, core=0.72, tiers=True, seed=3))
+    # pines: from the bottom skirt (z = 0) to the tip
+    out.append(pine_mesh('crown_pine', [(0.15 + k * 0.74, 1.62 - k * 0.27, 1.25 - k * 0.09) for k in range(5)], (3.5, 4.3, 0.3), 1300, 0.065, seed=3))
     # the home trees
     home = [((0, 0, 0.6), (2.2, 2.0, 1.7)), ((-1.75, 0.1, -0.05), 1.55), ((1.75, -0.1, 0.05), 1.6), ((0.7, 1.1, 0.1), 1.45), ((-0.7, -1.15, 0.15), 1.45), ((0.85, -0.5, 1.45), 1.4), ((-0.9, 0.4, 1.4), 1.35)]
     out.append(crown_mesh('crown_home', home, 300, 1.2, seed=4, core_res=0.22, core_tris=380))
-    tiers = []
-    for k in range(6):
-        z, r = 0.3 + k * 1.05, 2.7 - k * 0.42
-        tiers.append(((0, 0, z), (r, r, 0.6)))
-    tiers.append(((0, 0, 6.7), (0.32, 0.32, 0.7)))
-    out.append(crown_mesh('crown_homepine', tiers, 330, 1.4, core=0.72, tiers=True, seed=5, core_res=0.2, core_tris=460))
+    out.append(pine_mesh('crown_homepine', [(0.15 + k * 1.08, 2.75 - k * 0.4, 1.9 - k * 0.12) for k in range(6)], (6.2, 7.4, 0.42), 2300, 0.1, lobes=10, seed=5))
     out.append(crown_mesh('bush', [((0, 0, 0.28), (0.5, 0.42, 0.42)), ((-0.42, 0.05, 0.2), 0.34), ((0.42, -0.05, 0.22), 0.36)], 34, 0.52, seed=6, core_res=0.07, core_tris=70))
     return out
 

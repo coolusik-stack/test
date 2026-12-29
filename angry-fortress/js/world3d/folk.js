@@ -8,7 +8,7 @@ import { MAX_PULL, CART_R, CRUMBLE, THIN_GROUND } from '../config.js';
 
 export const TEAM_COL = ['#ff5a34', '#2f9bf0'];
 const TEAM_WHO = ['tori', 'bambo'];
-const PAINT = { wood: ['#c68a50', '#b87c44'], red: ['#e2503a', '#c9a06a'], sky: ['#58b2ee', '#e8d2a4'], leaf: ['#7ccc52', '#d8b070'], gold: ['#ffc832', '#ffe070'], berry: ['#e84a86', '#f2d2b0'] };
+const PAINT = { wood: ['#c68a50', '#b87c44'], red: ['#e2503a', '#c9a06a'], sky: ['#58b2ee', '#e8d2a4'], leaf: ['#7ccc52', '#d8b070'], gold: ['#ffc832', '#ffe070'], berry: ['#e84a86', '#f2d2b0'], mint: ['#7fdcb8', '#f0e2c0'], plum: ['#a060d0', '#e6c890'], night: ['#3a4a9c', '#e2b648'] };
 const HAT_Y = 1.19, HAT_X = 0.045; // where a hat sits, in the model's own space (its head bone's rest pose)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), A = V(), B = V(), C = V(), M = new THREE.Matrix4();

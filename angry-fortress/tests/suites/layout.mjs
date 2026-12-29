@@ -55,7 +55,7 @@ export default {
       await live('title', true); await look('title-3d', [...TITLE, '#btn-train']);
       await click('#btn-help'); await look('help', ['#help-x']); await click('#help-close');
       await click('#btn-settings'); await look('settings', ['#settings-close']); await click('#settings-close');
-      await click('#btn-closet'); await look('closet', ['#closet-back']); await click('#closet-back');
+      await click('#btn-closet'); await look('closet', ['#closet-back']); await click('#closet-tabs button[data-k="badge"]'); await look('badges', ['#closet-back']); await click('#closet-back');
       await click('#btn-friend'); await look('lobby', ['#lobby-back', '#btn-host', '#btn-join']); await click('#lobby-back');
       await click('#btn-duo'); await look('setup', ['#setup-back', '#btn-go']); await click('#setup-back');
       await click('#btn-solo');
@@ -79,7 +79,7 @@ export default {
         await page.waitForFunction(() => window.__af.game && window.__af.game.state !== 'over', null, { timeout: 15000 });
         await page.evaluate((win) => { const g = window.__af.game; g.freezeT = 0; if (g.daily) { g.daily.score = 1240; g.daily.shots = [2, 1, 0, 3, 1]; g.finish(g.players[0]); return; } g._kill(g.players[win ? 1 : 0], false); if (g.finale) g.finale.t = 1.8; }, win);
         await page.waitForSelector('#result:not([hidden])', { timeout: 20000 });
-        for (const on of [false, true]) { await live('result', on); await look(`${name}${on ? '-3d' : ''}`, ['#btn-again', '#btn-menu', '#btn-card', '#result-title']); }
+        for (const on of [false, true]) { await live('result', on); await look(`${name}${on ? '-3d' : ''}`, ['#btn-again', '#btn-menu', '#btn-card', '#result-title', '#goalbar']); }
       };
       await click('#camp-back'); await click('#btn-solo'); await click('.stage'); await click('#stage-go'); await done('campaign-win', true);
       t.check(await page.evaluate(() => !document.querySelector('#unlock-note').hidden), 'the first stage won should open something in the closet');

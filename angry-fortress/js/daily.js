@@ -94,13 +94,24 @@ export function record() { return storage.get('af.daily', null) || { streak: 0, 
 
 const yesterday = (k) => { const d = new Date(Math.floor(k / 10000), (Math.floor(k / 100) % 100) - 1, k % 100); d.setDate(d.getDate() - 1); return dayKey(d); };
 
+// the last seven days up to `k`: [{ key, day: '월', score }], oldest first
+export function week(k = dayKey(), rec = record()) {
+  const out = [];
+  for (let i = 0, d = k; i < 7; i++, d = yesterday(d)) out.unshift({ key: d, day: '일월화수목금토'[new Date(Math.floor(d / 10000), (Math.floor(d / 100) % 100) - 1, d % 100).getDay()], score: (rec.week || {})[d] || 0 });
+  return out;
+}
+
 export function save(res) {
   const r = record(), was = r.key === res.key ? r.score : -1;
+  r.newDay = r.last !== res.key;
   if (r.last !== res.key) { r.streak = r.last === yesterday(res.key) ? r.streak + 1 : 1; r.last = res.key; }
   r.isBest = res.score > (r.best || 0);
   r.best = Math.max(r.best || 0, res.score);
   if (res.score > was) { r.key = res.key; r.score = res.score; r.shots = res.shots; }
-  storage.set('af.daily', { streak: r.streak, last: r.last, best: r.best, key: r.key, score: r.score, shots: r.shots });
+  const w = (r.week && typeof r.week === 'object') ? r.week : {};
+  w[res.key] = Math.max(w[res.key] || 0, res.score);
+  r.week = Object.fromEntries(week(res.key).map((d) => d.key).filter((k) => w[k]).map((k) => [k, w[k]]));
+  storage.set('af.daily', { week: r.week, streak: r.streak, last: r.last, best: r.best, key: r.key, score: r.score, shots: r.shots });
   return r;
 }
 

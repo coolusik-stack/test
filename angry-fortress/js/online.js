@@ -134,7 +134,7 @@ export class Online {
     const m = this.match.id;
     switch (msg.t) {
       case 'live':
-        this.set({ live: { m, n: msg.n, x: msg.x, y: msg.y, f: msg.f, pw: msg.pw, an: msg.an, sel: msg.sel } });
+        this.set({ live: { m, n: msg.n, x: msg.x, y: msg.y, z: msg.z, f: msg.f, pw: msg.pw, an: msg.an, sel: msg.sel, kk: msg.kk } });
         break;
       case 'shot':
         this.fl = { m, q: msg.q, k: 0, ab: -1 };

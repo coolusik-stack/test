@@ -1446,3 +1446,28 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   .stage-cheer { padding-block: 2px; }
   .stage-cheer canvas { width: 36px; height: 36px; }
 }
+
+/* the goal this match brought nearest (badges.js), on every result */
+.goalbar { flex: none; align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1px 8px; padding: 4px 12px 5px; border-radius: 12px; background: rgba(43, 26, 18, 0.86); color: #fff; font-size: 12.5px; text-align: left; }
+.goalbar b { font-weight: 400; color: var(--yellow); white-space: nowrap; }
+.goalbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.9; }
+.goalbar em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.goalbar i { grid-row: 2; grid-column: 1 / -1; height: 7px; border-radius: 9px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.goalbar u { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, #ffb52e, #ffe45c); transition: width 1.1s 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.goalbar.won { background: linear-gradient(180deg, #8a5a12, #5a3608); }
+.week { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.week li { width: 30px; padding: 2px 0 3px; border-radius: 9px; background: rgba(43, 26, 18, 0.14); color: var(--ink-soft); font-size: 12px; line-height: 1.15; text-align: center; }
+.week li::before { content: '·'; display: block; font-size: 13px; }
+.week li.on { background: #7a45d8; color: #fff; }
+.week li.on::before { content: '●'; }
+.week li:last-child { box-shadow: 0 0 0 2px var(--ink); }
+/* badges, in the closet */
+.badge { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 8px; grid-column: 1 / -1; padding: 6px 10px; border-radius: 13px; background: #fff6e0; border: 2px solid rgba(43, 26, 18, 0.3); font-size: 14px; color: var(--ink); }
+.badge > s { grid-row: span 3; width: 34px; height: 34px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%; background: #cbb796; text-decoration: none; font-family: var(--display); font-size: 15px; color: var(--ink); }
+.badge.m1 > s { background: linear-gradient(180deg, #f0b27a, #c4743a); }
+.badge.m2 > s { background: linear-gradient(180deg, #f4f7fb, #aab6c4); }
+.badge.m3 > s { background: linear-gradient(180deg, #ffe879, #f0b400); }
+.badge small { font-size: 12px; color: var(--ink-soft); }
+.badge i { height: 6px; border-radius: 6px; background: rgba(43, 26, 18, 0.15); overflow: hidden; }
+.badge u { display: block; height: 100%; background: var(--red); }
+@media (orientation: landscape) and (max-height: 480px) { .stats:has(~ .unlock-note:not([hidden])) { display: none; } }

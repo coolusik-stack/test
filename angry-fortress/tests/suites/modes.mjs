@@ -1,7 +1,7 @@
 // The campaign's house rules, 깡 샷, the pine nut's dash, the K.O. scene and 오늘의 한 판.
 export default {
   name: 'modes',
-  what: '보스·특별 규칙 8가지 · 깡 샷 · 잣 관통 · K.O. 장면 · 땅 판 결과 말하기 · 오늘의 한 판(날짜마다 같은 과녁)',
+  what: '보스·특별 규칙 8가지 · 깡 샷 · 잣 관통 · K.O. 장면 · 땅 판 결과 말하기 · 오늘의 한 판(날짜마다 같은 과녁) · 배지',
   async run(t) {
     const page = await t.page();
     const r = await page.evaluate(async () => {
@@ -52,8 +52,22 @@ export default {
       for (let i = 0; i < 5; i++) { const T = g.daily.targets.find((q) => !q.got); g.players[0].sel = Object.keys(g.players[0].ammo).find((k) => g.players[0].ammo[k] > 0); g.launch(0.5, 0.8); g.lead.body.setPosition(planck.Vec2(T.x - 1.5, T.y)); g.lead.body.setLinearVelocity(planck.Vec2(10, 1)); run(g, 20, () => g.state === 'aim' || g.over); }
       run(g, 3, () => g.overSent);
       out.day = { over: g.over, ...g.result().daily };
+      // badges: with every star in hand there is still plenty to do; a match moves one along, and pays out
+      const Bd = await import('./js/badges.js');
+      localStorage.setItem('af.badges', JSON.stringify({ stars: 72, win: 60, play: 90, fall: 11 }));
+      out.badges = { open: Bd.BADGES.filter((b) => Bd.state(b).need != null).length };
+      const res = { winner: 0, tally: { fall: 1, fall_walnut: 1, hit_walnut: 2 }, players: [{ hp: 90, shots: 4, drops: 0 }, {}] }, add = Bd.add(res, 0);
+      Object.assign(out.badges, { won: add.won.map((b) => b.id + b.medal).sort().join(), gain: add.after - add.before, next: add.next && add.next.now > add.next.from });
+      const lose = Bd.add({ winner: 1, tally: {}, players: [{ hp: 0, shots: 3, drops: 0 }, {}] }, 0);
+      out.badges.lose = !!lose.next && lose.next.now > lose.next.from;
+      // seven days of ranges
+      localStorage.removeItem('af.daily');
+      for (const d of [20270101, 20270102, 20270104]) D.save({ key: d, score: 500, shots: [1] });
+      out.week = [D.week(20270104).map((d) => (d.score ? 1 : 0)).join(''), D.record().streak];
       return out;
     });
+    t.check(r.badges.open >= 10 && r.badges.won === 'clean0,fall1,fall_walnut0,quick0' && r.badges.gain === 4 && r.badges.next && r.badges.lose, `badges: ${JSON.stringify(r.badges)}`);
+    t.check(r.week[0] === '0001101' && r.week[1] === 1, `the week: ${r.week}`);
     t.check(r.n === 8 && r.bossLast, `eight special stages, each season ending on a boss (${r.n}, ${r.bossLast})`);
     t.check(!r.odd.length, r.odd.slice(0, 6).join('; '));
     t.check(r.mole > 3, `the mole stayed put (${r.mole.toFixed(1)} m)`);

@@ -4,7 +4,7 @@
 //   hat    on the captain's head
 //   cart   the paint on the tub cart
 //   trail  the marks a nut leaves in the air
-// Items open with stars from 깡단 원정 (campaign.js). `pack` items come with the 깡단 후원 팩.
+// Items open with stars from 깡단 원정 (campaign.js); some with 깡단 배지 medals (badges.js). `pack` items come with the 깡단 후원 팩.
 import { storage } from './util.js';
 
 export const LOOKS = {
@@ -28,6 +28,9 @@ export const LOOKS = {
     { id: 'sky', name: '하늘 수레', stars: 9 },
     { id: 'leaf', name: '풀잎 수레', stars: 16 },
     { id: 'gold', name: '황금 수레', stars: 30 },
+    { id: 'mint', name: '박하 수레', medals: 6 },
+    { id: 'plum', name: '자두 수레', medals: 18 },
+    { id: 'night', name: '밤하늘 수레', medals: 36 },
     { id: 'berry', name: '산딸기 수레', pack: true },
   ],
   trail: [
@@ -51,7 +54,8 @@ export function cleanLook(v) {
   return out; // no 'who' unless one was picked: then each side keeps its own squirrel
 }
 
-export function isOpen(item, stars, owned) {
+export function isOpen(item, stars, owned, medals = 0) {
+  if (item.medals) return medals >= item.medals;
   if (item.pack) return !!(owned && owned.pack);
   return stars >= (item.stars || 0);
 }
@@ -67,6 +71,8 @@ export function setMyLook(look) {
 // Items that just opened at this star count (to celebrate on the result screen).
 export function newlyOpened(before, after) {
   const out = [];
-  for (const k of KINDS) for (const it of LOOKS[k]) if (!it.pack && it.stars > before && it.stars <= after) out.push({ kind: k, ...it });
+  for (const k of KINDS) for (const it of LOOKS[k]) if (!it.pack && !it.medals && it.stars > before && it.stars <= after) out.push({ kind: k, ...it });
   return out;
 }
+
+export const openedByMedals = (before, after) => KINDS.flatMap((k) => LOOKS[k].filter((it) => it.medals > before && it.medals <= after).map((it) => ({ kind: k, ...it })));

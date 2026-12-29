@@ -1,6 +1,6 @@
 // Offline cache for the game shell. Bump VERSION when files change (the web build stamps its own
 // copy with the version and commit, see scripts/build-www.mjs).
-const VERSION = 'af-v36';
+const VERSION = 'af-v37';
 const SHELL = [
   './',
   './index.html',
@@ -36,6 +36,7 @@ const SHELL = [
   './js/config.js',
   './js/version.js',
   './js/site.js',
+  './js/badges.js',
   './js/coach.js',
   './js/looks.js',
   './js/campaign.js',

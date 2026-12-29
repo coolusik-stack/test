@@ -6,7 +6,11 @@ import { RelayRoom } from './src/room.js';
 
 const ROOM = /^\/r\/(dotori-[a-z0-9]{4})$/;
 
-export function startRelay(port = 0) {
+// `delay` holds every message back that many ms each way (a phone on a slow network, for the tests)
+export function startRelay(port = 0, { delay = 0 } = {}) {
+  let shut = 0; // until when nobody gets in
+  // (messages of one socket stay in order, whatever each one's delay)
+  const queue = (ws, dir, f) => { if (!delay) { f(); return; } const k = '_q' + dir, at = Math.max((ws[k] || 0) + 1, Date.now() + delay * (0.8 + Math.random() * 0.4)); ws[k] = at; setTimeout(f, at - Date.now()); };
   const rooms = new Map(); // name -> { sockets:Set, room:RelayRoom }
   const meta = new WeakMap();
   const roomOf = (name) => {
@@ -20,7 +24,7 @@ export function startRelay(port = 0) {
           meta: (ws) => meta.get(ws),
           setMeta: (ws, m) => meta.set(ws, m),
           seen: (ws) => ws._pinged || 0,
-          send: (ws, text) => { if (ws.readyState === 1) ws.send(text); },
+          send: (ws, text) => queue(ws, 'out', () => { if (ws.readyState === 1) ws.send(text); }),
           close: (ws, code, reason) => { try { ws.close(code, reason); } catch { /* gone */ } },
         }),
       };
@@ -33,13 +37,14 @@ export function startRelay(port = 0) {
     const url = new URL(req.url, 'http://relay');
     const m = ROOM.exec(url.pathname);
     if (!m) { ws.close(4404, 'not found'); return; }
+    if (Date.now() < shut) { ws.terminate(); return; }
     const r = roomOf(m[1]);
     r.sockets.add(ws);
     r.room.join(ws, { role: url.searchParams.get('role'), sid: url.searchParams.get('sid'), now: Date.now() });
     ws.on('message', (data, isBinary) => {
       const text = isBinary ? '' : data.toString();
       if (text === 'ping') ws._pinged = Date.now();
-      r.room.message(ws, text, Date.now());
+      queue(ws, 'in', () => { if (r.sockets.has(ws)) r.room.message(ws, text, Date.now()); });
     });
     ws.on('close', () => {
       r.room.leave(ws);
@@ -56,6 +61,8 @@ export function startRelay(port = 0) {
         rooms,
         // cut every socket without a goodbye, like a phone losing its signal
         drop() { for (const c of wss.clients) c.terminate(); },
+        // ... and out of reach for a while
+        outage(ms) { shut = Date.now() + ms; for (const c of wss.clients) c.terminate(); },
         close: () => new Promise((done) => { for (const c of wss.clients) c.terminate(); wss.close(() => done()); }),
       });
     });

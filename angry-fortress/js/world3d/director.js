@@ -130,7 +130,8 @@ export class Director {
         const a = at(w), f = w.facing || 1;
         if (F && !this.cut) { this.cut = true; this.s = null; } // a cut, not a swing across the map
         if (g.overSent) { const up = vw < vh; return { ...this.beside(a, 0, up ? 0.5 : 0.25, up ? 0.22 : 0.46, -f * 0.4 + 0.06 * Math.sin(g.time * 0.4), 0.08, vw, vh, up ? -2.2 : 0.8), t: 0.7 }; }
-        return { ...this.fit([[a.x - 1.9, a.y - 1], [a.x + 1.9, a.y - 1], [a.x - 1, a.y + 2.8], [a.x + 1, a.y + 2.8]], -f * (0.5 + 0.12 * Math.sin(g.time * 0.35)), 0.12, fov, vw, vh, { tight: true, min: 6 }), t: 1.1 };
+        const up = vw < vh; // half the picture's height, with room above for the leap
+        return { ...this.beside(a, w.z || 0, 0.5, up ? 0.32 : 0.57, -f * (0.42 + 0.1 * Math.sin(g.time * 0.35)), 0.1, vw, vh, 1.2), t: 1.1 };
       }
     }
     // --- someone dropping into the clouds

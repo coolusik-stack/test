@@ -54,6 +54,7 @@ export class Game {
     this.timeScale = 1;
     this.slowT = 0;
     this.freezeT = 0; // a beat of stillness on a hit (looks only: the ticks just wait)
+    this.tally = {};
     this.finale = null; // the K.O. scene: { loser, winner, t, dir }
     this.state = 'intro';
     this.stateT = 0;
@@ -425,6 +426,7 @@ export class Game {
       this._hap('block', B.mat);
       const shooter = this.players[this.turn];
       if (B.lastHitBy >= 0 || fromProj) shooter.stats.blocks++;
+      if (B.mat === 'hive') this._tally('bees', shooter);
       if (B.mat === 'hive') this.blastQueue.push({ x: pos.x, y: pos.y, spec: HIVE_BLAST, owner: shooter, kind: 'hive' });
       if (B.hanging && B.hanging.hive) { B.hanging.hive.joint = null; B.hanging.hive.released = true; } // joint dies with the body
       if (B.mat === 'crate' && pos.y > WORLD.SEA) this._reward(shooter, pos);
@@ -436,8 +438,12 @@ export class Game {
     }
   }
 
+  // What this phone's own captain has done, for the badges (badges.js). Never part of the match itself.
+  _tally(what, p) { if (p && !p.isAI && !p.remote && !this.opts.demo && this.opts.mode !== 'pvp') this.tally[what] = (this.tally[what] || 0) + 1; }
+
   // Breaking a nut basket hands the shooter a bonus special nut.
   _reward(p, pos) {
+    this._tally('basket', p);
     const type = SUPPLY[Math.floor(this.lrng() * SUPPLY.length)];
     p.ammo[type] = (p.ammo[type] || 0) + 1;
     this.fx.burst(pos.x, pos.y, 'nutbit', 8, { speed: 5 });
@@ -517,8 +523,9 @@ export class Game {
     if (F.t > 1.9 && (F.conf = (F.conf || 0) - dt) <= 0) {
       F.conf = 0.28;
       const q = F.winner.body.getPosition();
-      this.fx.burst(q.x + (Math.random() - 0.5) * 5, q.y + 4.2, 'leaf', 5, { speed: 2.5, z: 0.8, jitter: 2 });
-      this.fx.burst(q.x + (Math.random() - 0.5) * 3, q.y + 2.6, 'star', 2, { speed: 3, z: 0.6 });
+      this.fx.burst(q.x + (Math.random() - 0.5) * 5, q.y + 4.2, 'leaf', 5, { speed: 2.5, z: -0.9, jitter: 2 });
+      const side = Math.random() < 0.5 ? -1 : 1; // to the sides and behind: the winner's face is the show
+      this.fx.burst(q.x + side * (1.9 + Math.random() * 1.2), q.y + 1.8 + Math.random(), 'star', 2, { speed: 2.4, z: -1.2, dir: Math.PI / 2, spread: 0.3 });
     }
     const at = (s) => was < s && F.t >= s;
     if (!F.fell && at(0.4)) this.emit('ko', { player: F.loser.id });
@@ -539,6 +546,7 @@ export class Game {
     p.dead = true;
     p.hp = 0;
     p.fell = fell;
+    if (fell && this.damageOn && this.players[this.turn] !== p) { this._tally('fall', this.players[this.turn]); this._tally('fall_' + this.shotType, this.players[this.turn]); }
     const pos = p.body.getPosition(), other = this.players[1 - p.id];
     p.koT = this.time;
     this.finale = other.dead || this.opts.demo || this.daily ? null : { loser: p, winner: other, t: fell ? 0.5 : 0, fell, dir: (p.rock && this.time - p.rock.t < 0.3 && p.rock.dir) || -p.facing };
@@ -834,6 +842,8 @@ export class Game {
     const p = this.players[this.turn];
     const type = p.sel;
     p.ammo[type]--;
+    this.shotType = type;
+    this.shotKk = p.kk === 2;
     const kk = p.kk === 2, spec = kk ? kkangSpec(AMMO[type]) : AMMO[type];
     const rest = this.restPos(p);
     const v = power * VMAX;
@@ -1036,7 +1046,7 @@ export class Game {
 
   endTurn() {
     const shooter = this.players[this.turn];
-    if ((shooter.turnDmg || 0) >= 3) shooter.stats.hits++;
+    if ((shooter.turnDmg || 0) >= 3) { shooter.stats.hits++; this._tally('hit_' + this.shotType, shooter); if (this.shotKk) this._tally('kkang', shooter); }
     shooter.turnDmg = 0;
     const k = this.shotTick;
     const snap = this.snapshot();
@@ -1142,6 +1152,7 @@ export class Game {
       winner: w ? w.id : -1,
       winnerName: w ? w.name : null,
       isAIWin: w ? w.isAI : false,
+      tally: this.tally,
       stars,
       turns: this.turnNo,
       players: this.players.map((p) => ({ name: p.name, hp: Math.ceil(p.hp), fell: p.fell, ...p.stats, dmg: Math.round(p.stats.dmg) })),
@@ -1348,6 +1359,7 @@ export class Game {
     p.body.setTransform(V(nx, ny), 0);
     p.facing = L.f;
     if (L.sel && p.ammo[L.sel] > 0) p.sel = L.sel;
+    if (L.kk != null && p.kk !== L.kk) { p.kk = L.kk; this.emit('hud'); }
     this.aim = L.pw > 0.04 ? { ai: true, remote: true, power: L.pw, angle: L.an } : null;
   }
 
@@ -1364,7 +1376,7 @@ export class Game {
       const a = this.aim;
       this.emit('net', {
         t: 'live', n: this.turnNo, x: Math.round(pos.x * 100) / 100, y: Math.round(pos.y * 100) / 100, z: Math.round(p.z * 100) / 100, f: p.facing,
-        pw: a ? Math.round(a.power * 100) / 100 : 0, an: a ? Math.round(a.angle * 100) / 100 : 0, sel: p.sel,
+        pw: a ? Math.round(a.power * 100) / 100 : 0, an: a ? Math.round(a.angle * 100) / 100 : 0, sel: p.sel, kk: p.kk,
       });
     } else if (this.state === 'flight' || this.state === 'settle') {
       this.emit('net', { t: 'fl', q: this.snapSeq, k: this.shotTick });
@@ -2172,6 +2184,7 @@ export class Game {
     const q = p.body.getPosition(), t = this.terrain.thicknessBelow(q.x, q.y - CART_R + 0.05, 0.5);
     if (was.t - t < DUG && !(was.y - q.y > 1.2 && this._floorBelow(q.x, q.y))) return false;
     this.nearMissShown = true;
+    this._tally('dug', this.players[this.turn]);
     this.fx.text(q.x, q.y + 2.9, '발밑이 위태!', '#ffb02e', 1.25, { life: 1.7 });
     this.fx.burst(q.x, q.y - CART_R - 0.2, 'dirt', 8, { speed: 3, color: this.theme.ground.dirtDark });
     this.crew?.react(this.players[this.turn], 'hit');

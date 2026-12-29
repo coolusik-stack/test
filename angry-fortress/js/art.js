@@ -1102,6 +1102,9 @@ const CART_PAINT = {
   sky: { c: '#68c0f2', d: '#3b8fcb', line: '#163a5a', wheel: '#a06e40', hub: '#5a3a1c' },
   leaf: { c: '#86d062', d: '#4f9c35', line: '#1f4a10', wheel: '#a06e40', hub: '#5a3a1c' },
   gold: { c: '#f6c935', d: '#cf9a12', line: '#5a3a06', wheel: '#b07a1a', hub: '#6a4408', shine: true },
+  mint: { c: '#8fe3c4', d: '#4fb596', line: '#14503e', wheel: '#a06e40', hub: '#5a3a1c' },
+  plum: { c: '#a86ad6', d: '#7a3fae', line: '#34104f', wheel: '#7a4426', hub: '#4a2810' },
+  night: { c: '#3f4f9e', d: '#28336e', line: '#0e1436', wheel: '#c9a03a', hub: '#6a4c10' },
   berry: { c: '#e2437a', d: '#b02558', line: '#4a0a24', wheel: '#7a4426', hub: '#4a2810', dots: true },
 };
 function drawTubCart(ctx, lw, wheelAng, bounce, paint) {

@@ -18,9 +18,10 @@ import { VERSION } from './version.js';
 import { site, loadSite } from './site.js';
 import { Coach } from './coach.js';
 import * as Camp from './campaign.js';
+import * as Badges from './badges.js';
 import { makeCard, shareCard } from './card.js';
 import * as Shop from './shop.js';
-import { LOOKS, KINDS, DEFAULT_LOOK, cleanLook, isOpen as lookOpen, myLook, setMyLook, newlyOpened } from './looks.js';
+import { LOOKS, KINDS, DEFAULT_LOOK, cleanLook, isOpen as lookOpen, myLook, setMyLook, newlyOpened, openedByMedals } from './looks.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -498,6 +499,48 @@ function startStage(s) {
   c.hidden = false;
 }
 
+// what just opened in the closet, on the result screen (adds to a note already there)
+function unlockNote(opened) {
+  const note = $('#unlock-note');
+  if (!opened.length) return;
+  if (note.hidden) note.innerHTML = '<b>옷장에 새로 열렸어요!</b>';
+  for (const o of opened) {
+    if (note.querySelectorAll('div').length >= 3) break;
+    const d = document.createElement('div'), cv = document.createElement('canvas'), nm = document.createElement('span');
+    cv.width = cv.height = 112;
+    try { Art.drawLookIcon(cv, o.kind, o.id, 0, myLook().who); } catch (e) { /* art not ready */ }
+    nm.textContent = o.name;
+    d.append(cv, nm);
+    note.append(d);
+  }
+  note.hidden = false;
+}
+
+// The badge this match brought nearest (or won), and how far along it is.
+function goalBar(r, me, day) {
+  const got = Badges.add(r, me, { stars: Camp.totalStars(), friend: r.online ? 1 : 0, daily: day && day.newDay ? 1 : 0, balloon: day ? r.daily.popped : 0 });
+  unlockNote(openedByMedals(got.before, got.after));
+  const el = $('#goalbar'), w = got.won[got.won.length - 1], n = got.next, bar = el.querySelector('u');
+  el.hidden = !w && !n;
+  el.classList.toggle('won', !!w);
+  if (el.hidden) return;
+  bar.style.transition = 'none';
+  if (w) {
+    el.querySelector('b').textContent = `${Badges.MEDAL[w.medal]}배지!`;
+    el.querySelector('span').textContent = w.name + (got.won.length > 1 ? ` 말고도 ${got.won.length - 1}개` : '');
+    el.querySelector('em').textContent = `${got.after} / ${Badges.MAX_MEDALS}`;
+  } else {
+    el.querySelector('b').textContent = n.name;
+    el.querySelector('span').textContent = n.text;
+    el.querySelector('em').textContent = `${n.n} / ${n.to}`;
+  }
+  bar.style.width = `${(w ? 0 : n.from) * 100}%`;
+  void bar.offsetWidth;
+  bar.style.transition = '';
+  bar.style.width = `${(w ? 1 : n.now) * 100}%`;
+  if (w) setTimeout(() => { if (screen === 'result') { Sound.play('pickup'); Haptics.tap(); } }, 1700);
+}
+
 // On the result screen: which goals this match met, stars, and what just opened in the closet.
 function campaignResult(r) {
   const s = Camp.stage(lastOpts.campaign);
@@ -510,20 +553,7 @@ function campaignResult(r) {
   renderGoals(list, Camp.goals(s), best, j.met);
   list.hidden = false;
   const opened = newlyOpened(j.before, j.after);
-  if (opened.length) {
-    const note = $('#unlock-note');
-    note.innerHTML = '<b>옷장에 새로 열렸어요!</b>';
-    for (const o of opened.slice(0, 3)) {
-      const d = document.createElement('div'), cv = document.createElement('canvas'), nm = document.createElement('span');
-      cv.width = cv.height = 112;
-      const kind = KINDS.find((k) => LOOKS[k].some((x) => x.id === o.id && x.name === o.name)) || 'hat';
-      try { Art.drawLookIcon(cv, kind, o.id, 0, myLook().who); } catch (e) { /* art not ready */ }
-      nm.textContent = o.name;
-      d.append(cv, nm);
-      note.append(d);
-    }
-    note.hidden = false;
-  }
+  unlockNote(opened);
   const i = Camp.stageIndex(s.id);
   const nextS = Camp.STAGES[i + 1];
   $('#again-label').textContent = r.winner === 0 && nextS ? '다음 단계' : r.winner === 0 ? '다시 하기' : Camp.cheerFor(Camp.progress(), s.id) && cheerOn ? '응원 받고 도전' : '다시 도전';
@@ -585,8 +615,10 @@ function renderCloset() {
   for (const b of $$('#closet-tabs button')) b.classList.toggle('on', b.dataset.k === closetKind);
   const wrap = $('#closet-items');
   wrap.innerHTML = '';
+  if (closetKind === 'badge') { renderBadges(wrap); return; }
+  $('#closet-note').textContent = '별은 깡단 원정에서, 배지는 무엇을 하든 모여요';
   for (const it of LOOKS[closetKind]) {
-    const open = lookOpen(it, stars, owned);
+    const open = lookOpen(it, stars, owned, Badges.medals());
     const b = document.createElement('button');
     const wearing = (look[closetKind] || (closetKind === 'who' ? 'tori' : null)) === it.id;
     b.className = 'look' + (wearing ? ' on' : '') + (open ? '' : ' locked');
@@ -597,20 +629,37 @@ function renderCloset() {
     const name = document.createElement('span');
     name.textContent = it.name;
     const sm = document.createElement('small');
-    sm.textContent = open ? (wearing ? (closetKind === 'who' ? '대장' : '입는 중') : ' ') : it.pack ? '깡단 후원 팩' : `★ ${it.stars}개 필요`;
+    sm.textContent = open ? (wearing ? (closetKind === 'who' ? '대장' : '입는 중') : ' ') : it.pack ? '깡단 후원 팩' : it.medals ? `배지 ${it.medals}개 필요` : `★ ${it.stars}개 필요`;
     b.append(cv, name, sm);
     b.addEventListener('click', () => {
       if (!open) {
         Sound.play('deny');
-        $('#closet-note').textContent = it.pack ? (Shop.shopAvailable() ? '깡단 후원 팩에 들어 있는 아이템이에요 (아래에서)' : '깡단 후원 팩 아이템이에요. 앱에서 만날 수 있어요') : `깡단 원정에서 별 ${it.stars}개를 모으면 열려요 (지금 ${stars}개)`;
+        $('#closet-note').textContent = it.pack ? (Shop.shopAvailable() ? '깡단 후원 팩에 들어 있는 아이템이에요 (아래에서)' : '깡단 후원 팩 아이템이에요. 앱에서 만날 수 있어요') : it.medals ? `배지를 ${it.medals}개 모으면 열려요 (지금 ${Badges.medals()}개)` : `깡단 원정에서 별 ${it.stars}개를 모으면 열려요 (지금 ${stars}개)`;
         return;
       }
       Sound.play('select');
       setMyLook({ ...look, [closetKind]: it.id });
-      $('#closet-note').textContent = `${josa(it.name, '을', '를')} 골랐어요`;
       renderCloset();
+      $('#closet-note').textContent = `${josa(it.name, '을', '를')} 골랐어요`;
     });
     wrap.append(b);
+  }
+}
+
+// 깡단 배지: every goal, the ones nearest the next medal first
+function renderBadges(wrap) {
+  const c = Badges.counts(), n = Badges.medals(c);
+  $('#closet-stars').textContent = `배지 ${n}`;
+  $('#closet-note').textContent = `배지 ${n} / ${Badges.MAX_MEDALS}개 · 모으면 수레 색이 열려요`;
+  const all = Badges.BADGES.map((b) => ({ b, s: Badges.state(b, c) })).sort((x, y) => (x.s.need == null) - (y.s.need == null) || y.s.part - x.s.part);
+  for (const { b, s } of all) {
+    const d = document.createElement('div');
+    d.className = `badge m${s.got}`;
+    d.dataset.badge = b.id;
+    d.innerHTML = `<s>${s.got ? Badges.MEDAL[s.got - 1] : ''}</s><span></span><small></small><i><u style="width:${(s.part * 100).toFixed(1)}%"></u></i>`;
+    d.querySelector('span').textContent = b.name;
+    d.querySelector('small').textContent = s.need == null ? `${s.text} · 다 모았어요` : `${s.text} (${s.now}/${s.need})`;
+    wrap.append(d);
   }
 }
 
@@ -1047,6 +1096,10 @@ function showResult(r) {
   }
   $('#daily-row').hidden = !day;
   if (day) $('#daily-row').textContent = `${Day.row(r.daily.shots)}  ${day.streak > 1 ? `🔥 ${day.streak}일 연속` : `최고 ${day.best}점`}`;
+  const wk = $('#daily-week');
+  wk.hidden = !day;
+  if (day) wk.innerHTML = Day.week(r.daily.key).map((d) => `<li${d.score ? ' class="on"' : ''}>${d.day}</li>`).join('');
+  goalBar({ ...r, online: friend }, friend ? me : cpu ? 0 : -1, day);
   $('#result-title').textContent = title;
   $('#result-sub').textContent = sub;
   // in 3D the winner themselves stand beside the panel; in 2D, their picture
