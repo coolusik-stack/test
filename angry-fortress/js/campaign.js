@@ -22,9 +22,9 @@ const GOALS = {
 // foe: the CPU captain's name; look: which squirrel it is (밤보 unless it says) and what it wears
 // (the season bosses dress up)
 export const STAGES = [
-  { id: 'spring-1', season: 'spring', theme: 'oak', foe: '솔숲단 막내 솔솔', difficulty: 'easy', wind: 'off', goal: 'shots8', look: { hat: 'acorn' } },
-  { id: 'spring-2', season: 'spring', theme: 'blossom', foe: '꽃잎 줍는 솔방', difficulty: 'easy', wind: 'normal', goal: 'acorn', look: { who: 'dart', hat: 'leaf' } },
-  { id: 'spring-islet', season: 'spring', theme: 'islet', foe: '외딴 꽃섬 지킴이', difficulty: 'normal', wind: 'normal', goal: 'shots6', look: { who: 'tori', hat: 'leaf' } },
+  { id: 'spring-1', teach: 'dig', season: 'spring', theme: 'oak', foe: '솔숲단 막내 솔솔', difficulty: 'easy', wind: 'off', goal: 'shots8', look: { hat: 'acorn' } },
+  { id: 'spring-2', teach: 'move', season: 'spring', theme: 'blossom', foe: '꽃잎 줍는 솔방', difficulty: 'easy', wind: 'normal', goal: 'acorn', look: { who: 'dart', hat: 'leaf' } },
+  { id: 'spring-islet', teach: 'kkang', season: 'spring', theme: 'islet', foe: '외딴 꽃섬 지킴이', difficulty: 'normal', wind: 'normal', goal: 'shots6', look: { who: 'tori', hat: 'leaf' } },
   { id: 'spring-paddy', season: 'spring', theme: 'paddy', foe: '다랑이 논 물꼬지기', difficulty: 'normal', wind: 'off', goal: 'drop', look: { who: 'tori', hat: 'straw' } },
   { id: 'spring-shrooms', rule: 'burrs', season: 'spring', theme: 'shrooms', foe: '왕버섯 숲 버섯돌이', difficulty: 'normal', wind: 'normal', goal: 'hits4', look: { hat: 'mushroom', cart: 'red' } },
   { id: 'spring-3', rule: 'burrow', season: 'spring', theme: 'mole', foe: '두더지 굴 수문장 솔이', difficulty: 'normal', wind: 'normal', goal: 'fall', look: { hat: 'leaf', cart: 'red' } },

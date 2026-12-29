@@ -392,6 +392,14 @@ export class Props {
   sync(dt) {
     this.tick = (this.tick || 0) + 1;
     const g = this.g, f = g.forest, t = g.time;
+    // a place's signboard comes up only near the captain whose turn it is: fewer things to read
+    const who = g.players?.[g.turn], wx = who?.body ? who.body.getPosition().x : 0;
+    for (const s of this.signs || []) {
+      const near = s.on !== false && Math.abs(s.sx - wx) < 13 ? 1 : 0;
+      s.k = s.k == null ? near : s.k + (near - s.k) * Math.min(1, dt * 7);
+      s.grp.visible = s.k > 0.03;
+      s.grp.scale.setScalar(0.95 * s.k);
+    }
     for (const b of f.bumpers) {
       const m = this._at(b, () => { const x = this._mesh('bumper'); return x; });
       const k = clamp(b.flash || 0, 0, 1), s = Math.sin(k * Math.PI * 2.5) * 0.2 * k;
@@ -598,7 +606,7 @@ export class Props {
   reground() {
     for (const s of this.signs || []) {
       const gy = this.g.terrain.surfaceY(s.sx, s.top ?? undefined);
-      s.grp.visible = gy > 0 && Math.abs(gy - s.grp.position.y) < 6;
+      s.on = gy > 0 && Math.abs(gy - s.grp.position.y) < 6;
       if (gy > 0) s.grp.position.y = gy;
     }
   }

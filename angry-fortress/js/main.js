@@ -427,6 +427,11 @@ function mapPicture(id) {
 }
 
 let campStage = null;
+const LESSONS = {
+  dig: ['발밑을 파도 이겨요', '체력이 남아도 구름 아래로 떨어지면 끝! 호두는 땅을 깊이 파요.'],
+  move: ['스틱으로 움직여요', '쏘기 전에 자리를 옮기고, 위아래로 밀면 옆으로 비켜서요.'],
+  kkang: ['맞을수록 깡!', '50만큼 맞으면 깡 샷이 열려요. 한 판에 한 번, 훨씬 세요.'],
+};
 function openStage(id) {
   const s = Camp.stage(id);
   if (!s) return;
@@ -441,6 +446,16 @@ function openStage(id) {
   $('#stage-twist').hidden = !R;
   if (R) { $('#stage-twist b').textContent = R.name; $('#stage-twist span').textContent = R.text; $('#stage-twist').classList.toggle('boss', !!R.boss); }
   $('#stage-rule').textContent = `${wind} · CPU ${cpu}${s.boss ? ' · 마지막 대장' : ''}`;
+  // the first three stages each teach one more thing, until they have been won
+  const lesson = !(best[0]) && LESSONS[s.teach], box = $('#stage-teach');
+  box.hidden = !lesson;
+  if (lesson) {
+    box.querySelector('b').textContent = lesson[0];
+    box.querySelector('span').textContent = lesson[1];
+    const old = box.querySelector('canvas'), cv = old.cloneNode(); // a fresh canvas: the last lesson's loop stops with its own
+    old.replaceWith(cv);
+    playDemo(cv, s.teach === 'dig' ? 'walnut' : s.teach, () => cv.isConnected && screen === 'stagecard');
+  }
   renderGoals($('#stage-goals'), Camp.goals(s), best, null);
   try { Art.drawCaptainIcon($('#stage-foe'), 1, s.look); } catch (e) { /* art not ready */ }
   screen = 'stagecard';

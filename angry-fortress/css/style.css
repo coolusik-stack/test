@@ -973,12 +973,12 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .stage .tile-map { position: absolute; z-index: 1; left: 6px; right: 6px; bottom: 19px; font-size: 14px; line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .stage .tile-stars { position: absolute; z-index: 1; left: 0; right: 0; bottom: 2px; color: #ffd21f; letter-spacing: 0; font-size: 14px; line-height: 1.2; text-shadow: 0 1px 2px #000; }
 .stage .tile-stars i { font-style: normal; color: rgba(255, 255, 255, 0.35); }
-.stage .tile-lock { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; font-size: 24px; }
+.stage .tile-lock { position: absolute; z-index: 1; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 13px; line-height: 1.2; }
 .stage em { position: absolute; z-index: 1; right: 5px; top: 5px; padding: 1px 7px; border-radius: 9px; background: #7a45d8; font-style: normal; font-size: 11px; }
 .stage.boss em { background: var(--red-2); }
 .stage.boss { box-shadow: 0 0 0 3px #ffd21f, 0 4px 0 3px var(--ink); }
 .stage.next { animation: hero-glow 1.6s ease-in-out infinite; box-shadow: 0 0 0 4px #fff, 0 4px 0 4px var(--ink); }
-.stage:disabled .map-pic { filter: grayscale(0.75) brightness(0.62); }
+.stage:disabled .map-pic { filter: saturate(0.55) brightness(0.72); }
 .stage:active:not(:disabled) { transform: translateY(2px); }
 .stage-twist { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; border-radius: 12px; background: #7a45d8; color: #fff; font-size: 14px; line-height: 1.3; }
 .stage-twist b { flex: none; font-weight: 400; font-size: 16px; }
@@ -1011,6 +1011,11 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .stage-head h2 { text-align: left; margin: 0; font-size: clamp(24px, 3.4vw, 30px); }
 .stage-foe-name { margin: 2px 0 0; font-size: 16px; }
 .stage-rule { margin: 2px 0 0; font-size: 13px; color: var(--ink-soft); }
+.stage-teach { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; background: #fff6e0; }
+.stage-teach canvas { flex: none; width: 148px; height: 77px; border-radius: 9px; }
+.stage-teach p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.stage-teach b { display: block; margin-bottom: 2px; font-weight: 400; font-size: 16px; color: var(--red-2); }
+.stage-teach[hidden] { display: none; }
 .goals { list-style: none; margin: 0; padding: 8px 12px; border-radius: 14px; background: rgba(255, 250, 235, 0.7); display: flex; flex-direction: column; gap: 4px; }
 .goals li { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-soft); }
 .goals li::before { content: '★'; font-size: 20px; color: rgba(43, 26, 18, 0.22); }
@@ -1368,6 +1373,17 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
   .title-wrap .logo-kkang { font-size: 27vw; }
   .camp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .camp-path { display: none; }
+  .camp-panel .panel-head { flex-wrap: wrap; row-gap: 8px; }
+  .camp-panel .panel-head h2 { flex: 1 1 60%; font-size: 24px; white-space: nowrap; }
+  .camp-panel .panel-head .star-total { margin-left: auto; }
   .stage { order: var(--n); aspect-ratio: 16 / 10; }
   .foecard { left: 16px; right: 16px; max-width: none; bottom: 60px; }
+}
+
+/* a stage that teaches something, on a phone held sideways: the lesson beside the goals */
+@media (orientation: landscape) and (max-height: 480px) {
+  .stage-panel:has(.stage-teach:not([hidden])) { max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 10px 12px; }
+  .stage-panel:has(.stage-teach:not([hidden])) > :is(.stage-head, .stage-twist, .menu-row) { grid-column: 1 / -1; }
+  .stage-teach { flex-direction: column; gap: 6px; text-align: center; }
+  .stage-teach + .goals { justify-content: center; }
 }

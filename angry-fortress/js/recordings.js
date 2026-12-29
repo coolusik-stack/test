@@ -10,6 +10,16 @@ const SHEET = {
   rustle: [23.5849, 0.7, 0.55], crack: [24.4049, 0.51, 0.75], poof: [25.0349, 1.1, 0.7], pickup: [26.2549, 1.0, 0.8], buzz: [27.3749, 1.9, 0.7], land: [29.3949, 0.5, 0.95],
   hit_wood: [30.0149, 0.485, 0.9], gasp: [30.6199, 1.35, 0.6],
 };
+// more takes of the ones heard most, taken in turn so the same sound never comes twice running
+const TAKES = {
+  launch: [[32.0899, 0.75], [32.9599, 0.38]],
+  nut_hit: [[33.4599, 0.28], [33.8599, 0.35]],
+  thud: [[34.3299, 0.32]],
+  explode_big: [[34.7699, 2.3], [37.1899, 2.3]],
+  squeak_hurt: [[39.6099, 0.78], [40.5099, 0.45]],
+  break_wood: [[41.0799, 1.0], [42.1999, 0.65]],
+};
+const turn = {};
 SHEET.tree_shake = SHEET.rustle;
 
 // music: the file, and for loops the seconds between which it goes round (whole bars, found by ear's
@@ -47,7 +57,12 @@ export const hasTune = (name) => name in TUNES;
 
 // Play an effect into `out`; returns its nodes, to be stopped early if voices run short.
 export function effect(ctx, out, name, vol, pitch, done) {
-  const [at, len, g] = SHEET[name], src = ctx.createBufferSource(), gain = ctx.createGain();
+  let [at, len, g] = SHEET[name];
+  if (TAKES[name]) {
+    const i = (turn[name] = ((turn[name] ?? -1) + 1) % (TAKES[name].length + 1));
+    if (i) [at, len] = TAKES[name][i - 1];
+  }
+  const src = ctx.createBufferSource(), gain = ctx.createGain();
   src.buffer = sheet;
   src.playbackRate.value = pitch;
   gain.gain.value = g * vol;
