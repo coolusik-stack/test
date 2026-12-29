@@ -115,6 +115,26 @@ export default {
     await page.waitForTimeout(1600);
     await t.shot(page, 'outfit');
 
+    // 깡단 응원: two losses in a row bring an easier CPU, four a thicker skin too; a win ends it
+    const cheer = await game(async () => {
+      const Camp = await import('./js/campaign.js'), S = Camp.stage('autumn-2'), out = [], end = (w) => Camp.judge(S, { winner: w, players: [{ hp: 60, shots: 5, hits: 2 }, { hp: 0, fell: false }] });
+      const look = () => { const n = Camp.cheerFor(Camp.progress(), S.id), o = Camp.battleOpts(S, n); return [n, o.difficulty]; };
+      out.push(look());
+      for (let i = 0; i < 4; i++) { end(1); out.push(look()); }
+      end(0); out.push(look());
+      return out;
+    });
+    t.check(JSON.stringify(cheer) === JSON.stringify([[0, 'sharp'], [0, 'sharp'], [1, 'easy'], [1, 'easy'], [2, 'gentle'], [0, 'sharp']]), `깡단 응원: ${JSON.stringify(cheer)}`);
+    await game(() => { const c = JSON.parse(localStorage.getItem('af.campaign')); c.lost = { 'spring-1': 2 }; localStorage.setItem('af.campaign', JSON.stringify(c)); });
+    await page.click('#btn-pause'); await page.click('#btn-home'); await page.click('#btn-solo');
+    await page.click('#camp-tabs button:nth-child(1)');
+    await page.click('#camp-grid .stage[data-stage="spring-1"]');
+    t.check(await page.isVisible('#stage-cheer'), 'after two losses the card should offer the 깡단\'s cheer');
+    await t.shot(page, 'cheer');
+    await page.click('#stage-go');
+    await page.waitForFunction(() => window.__af.game && window.__af.game.opts.campaign === 'spring-1', null, { timeout: 15000 });
+    t.check(await game(() => window.__af.game.opts.cheer === 1 && window.__af.game.opts.difficulty === 'gentle'), 'the cheer did not reach the match');
+
     // stars from the first campaign (three stages on each of four maps) carry over stage for stage
     const moved = await game(async () => {
       const Camp = await import('./js/campaign.js');

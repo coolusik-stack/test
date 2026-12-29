@@ -58,7 +58,9 @@ export const HIT_CAP = 30;
 // 깡 샷: once a match, a captain who has taken this much gets one much heavier shot, when they choose.
 export const FIRM = { turns: 5, reach: 3.6, k: 0.6 }; // the home trees' roots hold the ground by the starts for five turns (so whoever shot second digs first): digging there counts 60%
 export const HOLLOW = 1.45; // a walnut that leaves a captain on less ground than this brings it down at once
+export const DUG = 0.8; // metres of ground a shot must take from under a captain to be worth a shout
 export const DENT_THIN = 1.5; // a plain dent in ground already thin (THIN_GROUND) is this much wider
+export const CHEER_ARMOUR = 0.7; // 깡단 응원, second helping: the player takes this much of every hit
 export const KKANG_AT = 40;
 export const KKANG = { hit: 1.6, cap: 1.7, blast: 1.6, r: 1.3, crater: 1.6, dent: 2.1, drill: 1.35 };
 // The same nut, thrown with all the 깡 there is.

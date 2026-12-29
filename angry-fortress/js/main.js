@@ -344,7 +344,7 @@ function startBattle(opts) {
   renderPips();
   roundBanner();
   $('#btn-emote').hidden = !g.online;
-  $('#forecast').hidden = true;
+  $('#forecast').hidden = $('#roots').hidden = true;
   $('#emote-pop').hidden = true;
   $('#btn-restart').hidden = !!g.online;
   setupHud();
@@ -426,7 +426,7 @@ function mapPicture(id) {
   return im;
 }
 
-let campStage = null;
+let campStage = null, cheerOn = true;
 const LESSONS = {
   dig: ['발밑을 파도 이겨요', '체력이 남아도 구름 아래로 떨어지면 끝! 호두는 땅을 깊이 파요.'],
   move: ['스틱으로 움직여요', '쏘기 전에 자리를 옮기고, 위아래로 밀면 옆으로 비켜서요.'],
@@ -441,13 +441,21 @@ function openStage(id) {
   $('#stage-name').textContent = Camp.stageName(s);
   $('#stage-foe-name').textContent = `상대: ${s.foe}`;
   const wind = { off: '바람 없음', normal: '바람 보통', strong: '강풍' }[s.wind];
-  const cpu = { easy: '쉬움', normal: '보통', hard: '어려움' }[s.difficulty];
+  const cpu = { easy: '쉬움', mild: '조금 쉬움', normal: '보통', sharp: '조금 어려움', hard: '어려움' }[s.difficulty];
   const R = RULES[s.rule];
   $('#stage-twist').hidden = !R;
   if (R) { $('#stage-twist b').textContent = R.name; $('#stage-twist span').textContent = R.text; $('#stage-twist').classList.toggle('boss', !!R.boss); }
   $('#stage-rule').textContent = `${wind} · CPU ${cpu}${s.boss ? ' · 마지막 대장' : ''}`;
   // the first three stages each teach one more thing, until they have been won
-  const lesson = !(best[0]) && LESSONS[s.teach], box = $('#stage-teach');
+  cheerOn = true;
+  const cheer = Camp.cheerFor(prog, s.id), cb = $('#stage-cheer');
+  cb.hidden = !cheer;
+  if (cheer) {
+    cb.setAttribute('aria-pressed', 'true');
+    cb.querySelector('small').textContent = cheer > 1 ? '상대가 많이 서툴러지고, 맞아도 덜 아파요' : '상대가 한결 서툴러져요. 별은 그대로!';
+    crewCanvas(cb.querySelector('canvas'), 0, 1, 'dance');
+  }
+  const lesson = !cheer && !(best[0]) && LESSONS[s.teach], box = $('#stage-teach');
   box.hidden = !lesson;
   if (lesson) {
     box.querySelector('b').textContent = lesson[0];
@@ -479,10 +487,11 @@ function startStage(s) {
   mode = 'cpu';
   series = null;
   nextRound = null;
-  startBattle({ ...Camp.battleOpts(s), names: [TEAM[0].name, s.foe], looks: [myLook(), s.look] });
+  const cheer = cheerOn ? Camp.cheerFor(Camp.progress(), s.id) : 0;
+  startBattle({ ...Camp.battleOpts(s, cheer), names: [TEAM[0].name, s.foe], looks: [myLook(), s.look] });
   // the foe steps on stage: name, and what is different here
   const c = $('#foecard'), R = RULES[s.rule];
-  c.querySelector('small').textContent = Camp.stageName(s);
+  c.querySelector('small').textContent = Camp.stageName(s) + (cheer ? ' · 깡단 응원 중!' : '');
   c.querySelector('strong').textContent = s.foe;
   c.querySelector('span').textContent = R ? R.text : THEMES[s.theme].desc;
   c.classList.toggle('boss', !!(R && R.boss));
@@ -517,7 +526,7 @@ function campaignResult(r) {
   }
   const i = Camp.stageIndex(s.id);
   const nextS = Camp.STAGES[i + 1];
-  $('#again-label').textContent = r.winner === 0 && nextS ? '다음 단계' : r.winner === 0 ? '다시 하기' : '다시 도전';
+  $('#again-label').textContent = r.winner === 0 && nextS ? '다음 단계' : r.winner === 0 ? '다시 하기' : Camp.cheerFor(Camp.progress(), s.id) && cheerOn ? '응원 받고 도전' : '다시 도전';
   return j.met.filter(Boolean).length;
 }
 
@@ -676,12 +685,16 @@ function onGameEvent(evt, data) {
   if (!game || screen !== 'battle') return;
   if (coach) coach.event(evt, data);
   switch (evt) {
+    case 'roots':
+      if (!coach) setTimeout(() => { if (screen === 'battle') hint('뿌리가 끊어졌어요! 이제 땅을 파면 구름 아래로 떨어져요', 3.5); }, 900);
+      break;
     case 'turn': {
       const p = game.players[data.player];
       const team = TEAM[p.team];
       const ev = data.ev || {};
       banner(turnLabel(p, true), data.flood || (ev.starting ? `${ev.name}! ${ev.desc}` : ev.next ? `다음 턴 예보: ${ev.name}` : windText(data.wind)), team.color);
       renderForecast(ev);
+      renderRoots();
       syncTurn();
       renderSlots();
       // the turn banner already says whose turn it is; a hint only where it helps
@@ -769,6 +782,13 @@ function renderForecast(ev) {
     try { Art.drawEventIcon(cv, kind); } catch (e) { /* art not ready */ }
   }
   el.querySelector('span').textContent = ev.now ? `${ev.name}${ev.left > 1 ? ` · ${ev.left}턴` : ' · 마지막 턴'}` : `다음 턴: ${ev.name}`;
+}
+
+// how many turns the roots still hold the ground (game.rootsHold); makes way for the forecast
+function renderRoots() {
+  const n = game.rootsHold, el = $('#roots');
+  el.hidden = !n || !$('#forecast').hidden || !!lastOpts.tutorial;
+  if (n) el.querySelector('span').textContent = n > 1 ? `뿌리가 버팀 · ${n}턴` : '뿌리가 버팀 · 마지막 턴';
 }
 
 function windText(w) {
@@ -982,7 +1002,7 @@ function showResult(r) {
     sub = r.isAIWin ? '괜찮아요, 금방 늘어요! 이제 친구와 붙어 볼까요?' : fell ? '구름 아래로 떨어뜨리기까지! 이제 친구와 붙어 볼까요?' : '깡 하나는 합격! 이제 친구와 붙어 볼까요?';
   } else if (lastOpts.campaign) {
     title = r.isAIWin || r.winner < 0 ? (r.winner < 0 ? '무승부' : '패배…') : '승리!';
-    sub = r.isAIWin ? `${lastOpts.foe}에게 졌어요. 다시 도전!` : r.winner < 0 ? '둘 다 쓰러졌어요!' : fell ? `${josa(lastOpts.foe, '을', '를')} 구름 아래로 떨어뜨렸어요!` : `${josa(lastOpts.foe, '을', '를')} 이겼어요! 남은 체력 ${r.players[0].hp}`;
+    sub = r.isAIWin ? (Camp.cheerFor(Camp.progress(), lastOpts.campaign) || (Camp.progress().lost[lastOpts.campaign] || 0) === 1 ? '괜찮아요! 깡단이 응원하러 왔어요' : `${lastOpts.foe}에게 졌어요. 다시 도전!`) : r.winner < 0 ? '둘 다 쓰러졌어요!' : fell ? `${josa(lastOpts.foe, '을', '를')} 구름 아래로 떨어뜨렸어요!` : `${josa(lastOpts.foe, '을', '를')} 이겼어요! 남은 체력 ${r.players[0].hp}`;
     if (r.winner === 0) record.wins++; else if (r.winner === 1) record.losses++;
   } else if (cpu) {
     title = pre + (r.isAIWin ? '패배…' : '승리!');
@@ -1528,6 +1548,7 @@ function bind() {
   click('#camp-free', () => { Sound.play('tap'); goSetup('cpu'); });
   click('#camp-closet', () => { Sound.play('tap'); goCloset('campaign'); });
   click('#stage-back', () => { Sound.play('back'); goCampaign(); });
+  click('#stage-cheer', () => { cheerOn = !cheerOn; Sound.play('tap'); $('#stage-cheer').setAttribute('aria-pressed', String(cheerOn)); });
   click('#stage-go', () => { if (!campStage) return; Sound.play('tap'); startStage(campStage); });
   click('#btn-closet', () => { Sound.play('tap'); goCloset('title'); });
   click('#shop-buy', () => { Sound.play('tap'); buyProduct($('#shop-buy').dataset.product); });

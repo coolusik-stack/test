@@ -70,6 +70,9 @@ export default {
         await look(`stage ${id}`, ['#stage-back', '#stage-go']);
         await click('#stage-back');
       }
+      // the same with the 깡단 cheering, on a stage with a twist
+      await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('af.campaign')); c.lost = { 'winter-3': 4, 'spring-1': 2 }; localStorage.setItem('af.campaign', JSON.stringify(c)); });
+      for (const [season, id] of [['winter', 'winter-3'], ['spring', 'spring-1']]) { await click(`#camp-tabs button[data-season="${season}"]`); await click(`.stage[data-stage="${id}"]`); await look(`cheer ${id}`, ['#stage-cheer', '#stage-back', '#stage-go']); await click('#stage-back'); }
       // results: a stage won for the first time with something new in the closet, a stage lost, a free match, the day's range
       await page.evaluate(() => localStorage.removeItem('af.campaign'));
       const done = async (name, win) => {

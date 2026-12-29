@@ -20,7 +20,7 @@ import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './s
 import {
   GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
   MAT, AMMO, KERNEL, POUND_SPEED, HIVE_BLAST, SUPPLY, WIND_LEVELS, TEAM, HIT_K, HIT_CAP, FLOOD_TURN, FLOOD_STEP,
-  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec, FIRM, DENT_THIN, HOLLOW } from './config.js';
+  CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec, FIRM, DENT_THIN, HOLLOW, CHEER_ARMOUR, DUG } from './config.js';
 
 const planck = window.planck;
 const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hive: 'break_wood', mushroom: 'boing', crate: 'break_wood', log: 'break_wood', trunk: 'break_wood' };
@@ -450,6 +450,7 @@ export class Game {
   _hurt(p, dmg, attacker) {
     if (p.dead || dmg <= 0) return;
     if (this.rule && this.rule.hurt) dmg = this.rule.hurt(this, p, dmg);
+    if (this.opts.cheer >= 2 && p.id === 0) dmg *= CHEER_ARMOUR; // the 깡단 cheering you on (campaign.js)
     if (this.daily && p.id === 1) this.daily.hurt(Math.min(dmg, p.hp));
     dmg = Math.min(dmg, p.hp);
     if (dmg >= 1.5) this._hap(this.isMine(p) ? 'hurt' : 'hit', dmg);
@@ -482,6 +483,9 @@ export class Game {
     }
     if (p.hp <= 0.01) this._kill(p, false);
   }
+
+  // how well a CPU captain plays (opts.skills: one for each side, for the balance tables)
+  _skill(p) { return (this.opts.skills && this.opts.skills[p.id]) || this.opts.difficulty || 'normal'; }
 
   // 깡 샷 charges with the damage taken, but not before the first two rounds are over.
   _kkangReady(p) {
@@ -856,6 +860,7 @@ export class Game {
     this.events.onLaunch();
     const target = this.players[1 - this.turn];
     this.shotTargetHp = target.hp;
+    { const q = target.body.getPosition(); this.shotFooting = { t: this.terrain.thicknessBelow(q.x, q.y - CART_R + 0.05, 0.5), y: q.y }; }
     this.shotMinD = 99;
     this.nearMissShown = false;
     this.killcam = null;
@@ -969,6 +974,7 @@ export class Game {
     if (!this.daily) this._spotReward(p);
     if (this.rule && this.rule.turn) this.rule.turn(this, p);
     for (const q of this.players) this._kkangReady(q);
+    if (this.turnNo === FIRM.turns + 1 && !this.daily) { this._sfx('break_wood', { vol: 0.7, pitch: 0.8 }); this.emit('roots'); }
     if (Math.abs(this.wind - prev) >= 3) this._sfx('wind', { vol: 0.6 });
     p.stamina = STAMINA;
     p.moveDir = p.sideDir = 0;
@@ -1866,7 +1872,7 @@ export class Game {
       case 'ai-think': {
         if (!this.aiMoved) {
           // first a look around: is there a better place to shoot from? (a few ticks of thinking)
-          this.aiMoveGen ||= planMove(this, p, this.opts.difficulty || 'normal');
+          this.aiMoveGen ||= planMove(this, p, this._skill(p));
           const r = this.aiMoveGen.next();
           if (!r.done) break;
           this.aiMoveGen = null;
@@ -1882,7 +1888,7 @@ export class Game {
           }
         }
         if (!this.aiPlan && this.stateT > this.aiWait - 0.45) {
-          this.aiPlan = planShot(this, p, this.opts.difficulty || 'normal');
+          this.aiPlan = planShot(this, p, this._skill(p));
           p.sel = this.aiPlan.type;
           if (p.kk === 1 && (this.aiPlan.dmg > 10 || p.hp < 35)) { p.kk = 2; this._sfx('kkang', { vol: 1 }); }
           this._sfx('select');
@@ -2158,7 +2164,28 @@ export class Game {
   }
 
   // It came within a whisker and did no harm. `landed`: the shot is over (all nuts gone).
+  // Ground gone from under the other captain is a success, whether or not it touched them: say so.
+  _checkDug() {
+    const p = this.players[1 - this.turn], was = this.shotFooting;
+    this.shotFooting = null;
+    if (!was || !(was.t > 0) || p.dead || p.falling || this.silent) return false;
+    const q = p.body.getPosition(), t = this.terrain.thicknessBelow(q.x, q.y - CART_R + 0.05, 0.5);
+    if (was.t - t < DUG && !(was.y - q.y > 1.2 && this._floorBelow(q.x, q.y))) return false;
+    this.nearMissShown = true;
+    this.fx.text(q.x, q.y + 2.9, '발밑이 위태!', '#ffb02e', 1.25, { life: 1.7 });
+    this.fx.burst(q.x, q.y - CART_R - 0.2, 'dirt', 8, { speed: 3, color: this.theme.ground.dirtDark });
+    this.crew?.react(this.players[this.turn], 'hit');
+    this._sfx('crack', { vol: 1, pitch: 0.8 });
+    this._hap('dent');
+    p.mood = 'scared';
+    p.moodT = 1.6;
+    return true;
+  }
+
   _checkNearMiss(landed) {
+    if (landed && this._checkDug()) return;
+    // a digger passing by may only be on its way down: wait and see what it does to the ground
+    if (!landed && this.lead && (this.lead.spec.drill || this.lead.spec.blast)) return;
     if (this.nearMissShown || this.silent || (this.shotMinD ?? 99) > 1.7) return;
     const target = this.players[1 - this.turn];
     if (target.dead || target.hp < (this.shotTargetHp ?? 0) - 0.5) return;
@@ -2291,6 +2318,7 @@ export class Game {
 
     this.events.drawWorld(ctx, this.time, this._frameDt || 0.016);
     if (this.daily) this._drawTargets(ctx);
+    if (this.rootsHold > 0) this._drawRoots(ctx);
     for (const x of this.rs.holes || []) { const y = this.terrain.surfaceY(x); if (y > 0) { ctx.fillStyle = this.theme.ground.dirtDark; ctx.beginPath(); ctx.ellipse(x, -y, 1.25, 0.42, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1d0f08'; ctx.beginPath(); ctx.ellipse(x, -y - 0.3, 0.7, 0.16, 0, 0, TAU); ctx.fill(); } }
 
     // spots (strips, signs, pads), then captains and their 깡단
@@ -2549,6 +2577,25 @@ export class Game {
   }
 
   // the day's targets: rings on a balloon, and a golden one
+  // How many turns the roots still hold (0: they have let go; see _firm).
+  get rootsHold() { return this.daily ? 0 : Math.max(0, FIRM.turns + 1 - Math.max(1, this.turnNo)); }
+
+  _drawRoots(ctx) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const p of this.players) {
+      if (p.dead) continue;
+      const q = p.body.getPosition();
+      for (let i = 0; i < 6; i++) {
+        const x = q.x + (i - 2.5) * 0.62, y = this.terrain.surfaceY(x, q.y + 0.5);
+        if (!(y > 0) || Math.abs(y - q.y) > 2) continue;
+        const d = 1.3 + 0.8 * Math.abs(Math.sin(i * 2.3)), s = Math.sign(i - 2.5) || 1;
+        for (const [w, c] of [[0.3, '#4a2c17'], [0.17, '#9a6a3c']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, -y - 0.05); ctx.bezierCurveTo(x + s * 0.3, -y + d * 0.35, x - s * 0.25, -y + d * 0.7, x + s * 0.2, -y + d); ctx.stroke(); }
+      }
+    }
+    ctx.restore();
+  }
+
   _drawTargets(ctx) {
     for (const t of this.daily.targets) {
       if (t.got) continue;

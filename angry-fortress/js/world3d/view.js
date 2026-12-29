@@ -11,7 +11,7 @@ import { clamp } from './style.js';
 import { Land } from './land.js';
 import { Plants } from './plants.js';
 import { Folk } from './folk.js';
-import { Blocks, Nuts, Trees, Props } from './things.js';
+import { Blocks, Nuts, Trees, Props, Roots } from './things.js';
 import { Sky } from './sky.js';
 import { Fx } from './fx.js';
 import { Director } from './director.js';
@@ -80,6 +80,7 @@ export class World3D {
     this.blocks.trees = this.trees;
     this.nuts = new Nuts(game, scene);
     this.props = new Props(game, scene);
+    this.roots = new Roots(game, scene, this.land);
     this.plants = new Plants(game, scene, this.land, low);
     this.plants.build();
     this.folk = new Folk(game, scene);
@@ -124,6 +125,7 @@ export class World3D {
     this.blocks.sync();
     this.trees.sync(dt, cam, this.focus);
     this.props.sync(dt);
+    this.roots.sync(dt);
     this.sky.sync(dt, cam, this.dir.look);
     this.fx.dizzy = this.folk.caps.map((c) => c.dizzy).filter(Boolean);
     this.fx.sync(dt, cam, this.dir.s.dist.v);

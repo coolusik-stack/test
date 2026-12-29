@@ -12,8 +12,12 @@ const THIN = new Set(['leaf', 'wood', 'crate', 'hive']); // a dashing pine nut g
 // sa/sp: angle (deg) and power error; learn: error floor as the CPU zeroes in over its shots.
 const PROFILE = {
   easy: { sa: 5.5, sp: 0.065, wind: [0, 0.45], special: 0.35, learn: 0.8 },
+  mild: { sa: 4.2, sp: 0.05, wind: [0.4, 0.9], special: 0.5, learn: 0.68 }, // spring's later stages
   normal: { sa: 3.0, sp: 0.035, wind: [0.75, 1.1], special: 0.65, learn: 0.55 },
+  sharp: { sa: 1.9, sp: 0.023, wind: [0.85, 1.08], special: 0.85, learn: 0.48 }, // the autumn stages: between the two
   hard: { sa: 1.0, sp: 0.013, wind: [0.95, 1.05], special: 1, learn: 0.4 },
+  // only against someone the 깡단 is cheering on: an easy stage made easier still
+  gentle: { sa: 8, sp: 0.09, wind: [0, 0.3], special: 0.2, learn: 1 },
   // the tutorial's sparring partner: plain acorns, wobbly aim, and its first two shots fall short
   tutor: { sa: 6.0, sp: 0.07, wind: [0, 0.3], special: 0, learn: 1, short: 2 },
 };
@@ -344,7 +348,10 @@ const MOVE = {
   // chance: thinks about moving at all; notice: sees the ground cracking under it; goal: sets
   // its heart on a spot several turns away (the summit, the islet, the far lookout)
   easy: { chance: 0.4, notice: 0.35, goal: 0.25, noise: 9, spots: 0.5, look: 3 },
+  mild: { chance: 0.55, notice: 0.5, goal: 0.4, noise: 6, spots: 0.7, look: 4 },
   normal: { chance: 0.75, notice: 0.7, goal: 0.5, noise: 4, spots: 0.85, look: 5 },
+  gentle: { chance: 0.3, notice: 0.3, goal: 0.2, noise: 9, spots: 0.5, look: 3 },
+  sharp: { chance: 0.9, notice: 0.9, goal: 0.6, noise: 2.4, spots: 0.95, look: 6 },
   hard: { chance: 1, notice: 1, goal: 0.7, noise: 1.2, spots: 1, look: 6 },
   tutor: { chance: 0, notice: 0, goal: 0, noise: 9, spots: 0, look: 1 },
 };

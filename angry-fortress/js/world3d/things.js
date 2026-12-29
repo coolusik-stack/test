@@ -618,3 +618,101 @@ export class Props {
 }
 
 
+
+// ---------------------------------------------------------------- the roots of the opening turns
+// While the ground is held together (game._firm) you see what holds it: roots over the edge and down
+// the rock under each captain. When their turns are up they snap and drop away.
+const ROOT_N = 7, ROOT_SEG = 9, ROOT_RING = 6;
+export class Roots {
+  constructor(game, scene, land) {
+    this.g = game;
+    this.scene = scene;
+    this.land = land;
+    this.mat = lib.mat.roots ||= new THREE.MeshStandardMaterial({ color: '#b07a45', roughness: 0.9 });
+    this.sets = [0, 1].map(() => ({ x: null, mesh: null }));
+  }
+
+  // how far toward us the rock comes at (x, y)
+  face(x, y) {
+    const t = this.g.terrain, L = this.land, i = clamp(Math.round(x / t.cell), 1, t.nx - 1), j = clamp(Math.round(y / t.cell), 1, t.ny - 1);
+    let z = 0.2;
+    if (L.dens(i, j, z) > 0) return null;
+    while (z < 5 && L.dens(i, j, z + 0.12) < 0) z += 0.12;
+    return z;
+  }
+
+  _build(x0, y0) {
+    const t = this.g.terrain, pos = [], nor = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), S = new THREE.Vector3();
+    for (let r = 0; r < ROOT_N; r++) {
+      const h = hash(x0, r), x = x0 + (r - (ROOT_N - 1) / 2) * 0.62 + (h - 0.5) * 0.3, top = t.surfaceY(x, y0 + 0.6);
+      if (!(top > 0) || Math.abs(top - y0) > 1.6) continue;
+      const len = 1.7 + 1.5 * hash(x0, r + 20), side = (r - (ROOT_N - 1) / 2) * 0.22, pts = [new THREE.Vector3(x - side, top - 0.05, 0.7)];
+      let z = this.face(x, top - 0.35) ?? 2.6;
+      pts.push(new THREE.Vector3(x, top + 0.1, Math.max(1, z - 0.55)));
+      for (let k = 0; k <= 4; k++) {
+        const d = 0.12 + (len * k) / 4, xx = x + side * (k / 4) * 2 + Math.sin(k * 1.9 + h * 9) * 0.2, f = this.face(xx, top - d);
+        if (f == null && k > 1) break;
+        z = f ?? z;
+        pts.push(new THREE.Vector3(xx, top - d, z + 0.07));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts), base = pos.length / 3, thick = 0.15 + 0.07 * h;
+      for (let s = 0; s <= ROOT_SEG; s++) {
+        const u = s / ROOT_SEG;
+        curve.getPoint(u, P);
+        curve.getTangent(u, T);
+        N.set(0, 0, 1).addScaledVector(T, -T.z).normalize();
+        B.crossVectors(T, N);
+        const rad = thick * (1 - 0.8 * u) * (1 + 0.14 * Math.sin(u * 21 + h * 7));
+        for (let q = 0; q < ROOT_RING; q++) {
+          const a = (q / ROOT_RING) * Math.PI * 2;
+          S.copy(N).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
+          nor.push(S.x, S.y, S.z);
+          pos.push(P.x + S.x * rad, P.y + S.y * rad, P.z + S.z * rad);
+        }
+      }
+      for (let s = 0; s < ROOT_SEG; s++) for (let q = 0; q < ROOT_RING; q++) {
+        const a = base + s * ROOT_RING + q, b = base + s * ROOT_RING + ((q + 1) % ROOT_RING), c = a + ROOT_RING, d = b + ROOT_RING;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    if (!idx.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, this.mat);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
+  _drop(s) {
+    if (s.mesh) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh = null; }
+  }
+
+  sync(dt) {
+    const g = this.g, hold = !g.opts.pose && g.rootsHold > 0;
+    this.sets.forEach((s, i) => {
+      const p = g.players[i], q = p.body.getPosition();
+      if (hold && !p.dead) {
+        s.t = 0;
+        // (they take hold wherever a captain has rolled to, once it stands still)
+        if ((s.x == null || Math.abs(q.x - s.x) > 0.7 || Math.abs(q.y - s.y) > 0.5) && !p.moving && !p.padFlight && Math.abs(p.body.getLinearVelocity().y) < 0.5) {
+          this._drop(s);
+          s.x = q.x; s.y = q.y; s.grow = 0;
+          s.mesh = this._build(q.x, q.y - 0.7);
+          if (s.mesh) this.scene.add(s.mesh);
+        }
+        if (s.mesh && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 3); s.mesh.geometry.setDrawRange(0, Math.ceil(s.grow * ROOT_SEG) * ROOT_RING * 6 * (s.grow < 1 ? 1 : ROOT_N)); if (s.grow >= 1) s.mesh.geometry.setDrawRange(0, Infinity); }
+      } else if (s.mesh) {
+        if (!s.t) g.fx.burst(s.x, s.y - 0.9, 'wood', 7, { speed: 4, z: 3 });
+        s.t = (s.t || 0) + dt;
+        s.mesh.position.y = -5 * s.t * s.t;
+        s.mesh.position.z = 0.8 * s.t;
+        s.mesh.rotation.x = 0.1 * s.t;
+        if (s.t > 1.4) this._drop(s);
+      }
+    });
+  }
+
+  dispose() { this.sets.forEach((s) => this._drop(s)); }
+}

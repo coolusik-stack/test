@@ -1,7 +1,7 @@
 // The campaign's house rules, 깡 샷, the pine nut's dash, the K.O. scene and 오늘의 한 판.
 export default {
   name: 'modes',
-  what: '보스·특별 규칙 8가지 · 깡 샷 · 잣 관통 · K.O. 장면 · 오늘의 한 판(날짜마다 같은 과녁)',
+  what: '보스·특별 규칙 8가지 · 깡 샷 · 잣 관통 · K.O. 장면 · 땅 판 결과 말하기 · 오늘의 한 판(날짜마다 같은 과녁)',
   async run(t) {
     const page = await t.page();
     const r = await page.evaluate(async () => {
@@ -35,6 +35,15 @@ export default {
       // the K.O. scene runs its course, and a tap cuts it short
       const ko = (tap) => { let over = 0; const w = mk({ on: (e) => { if (e === 'over') over = w.time; } }); w._fire(0.6, 0.9); run(w, 0.2); w._hurt(w.players[1], 200, w.players[0]); const t0 = w.time; if (tap) { run(w, 1.2); w.pointerDown(1, 5, 5); } run(w, 25, () => over); return { took: over - t0, happy: w.players[0].mood }; };
       out.ko = [ko(false), ko(true)];
+      // digging tells the truth: a walnut into the ground beside them, on turns 1, 3 and 7 of six maps
+      out.dig = [];
+      for (const theme of ['oak', 'maple', 'pine', 'aurora', 'sunflower', 'ginkgo']) for (const n of [1, 3, 7]) {
+        const w = mk({ theme }), says = [], T = w.fx.text; w.fx.text = (x, y, s, ...a) => { says.push(s); return T.call(w.fx, x, y, s, ...a); };
+        let snapped = false; w.emit = ((e) => (k, d) => { if (k === 'roots') snapped = true; return e.call(w, k, d); })(w.emit);
+        w.turnNo = n; w.turn = 0; const q = w.players[1].body.getPosition(), x = q.x - 1.5, y = q.y;
+        w.players[0].sel = 'walnut'; w.launch(0.6, 0.8); w.lead.body.setPosition(planck.Vec2(x, y + 5)); w.lead.body.setLinearVelocity(planck.Vec2(0, -2)); run(w, 0.1); w.activateAbility(); run(w, 12, () => w.state !== 'flight' && w.state !== 'settle');
+        out.dig.push({ theme, n, says: says.filter((s) => /위태|아깝다|우지끈/.test(s)), dead: w.players[1].dead || w.players[1].falling, hold: w.rootsHold, snapped });
+      }
       // the day's range: the same twice over, on 40 dates
       out.days = [];
       for (let i = 0; i < 40; i++) { const k = D.dayKey(new Date(2027, 0, 1 + i * 9)), A = mk(D.dailyOpts(k)), B = mk(D.dailyOpts(k)); const s = (w) => JSON.stringify([w.opts.theme, w.wind, w.daily.targets.map((q) => [q.x, q.y, q.kind])]); if (s(A) !== s(B)) out.odd.push('day ' + k + ' differs'); if (A.daily.targets.length < 6) out.odd.push(`day ${k}: ${A.daily.targets.length} targets on ${A.opts.theme}`); out.days.push(A.opts.theme); }
@@ -54,6 +63,7 @@ export default {
     t.check(r.kk[0].ready === 1 && r.kk[0].cap === 1 && r.kk[1].kk === 2 && r.kk[1].cap > 1.3 && r.kk[1].after === 3, `깡 샷: ${JSON.stringify(r.kk)}`);
     t.check(r.pierce[0] > 8 && r.pierce[0] > r.pierce[1] + 5, `pine nut: ${r.pierce.map((v) => v.toFixed(1))} m past wood and stone`);
     t.check(r.ko[0].took > 3.8 && r.ko[0].took < 9 && r.ko[0].happy === 'happy' && r.ko[1].took < r.ko[0].took - 0.8, `K.O. scene: ${JSON.stringify(r.ko)}`);
+    for (const d of r.dig) t.check(!d.says.includes('아깝다!') && (d.dead ? d.n === 7 : d.says.includes('발밑이 위태!')), `dug beside them on turn ${d.n} of ${d.theme}: ${JSON.stringify(d)}`);
     t.check(r.day.over && r.day.popped >= 5 && r.day.score > 500, `the day's range: ${JSON.stringify(r.day)}`);
     t.check(page.errors.length === 0, page.errors.join(' | '));
     t.note(`turns per special stage ${JSON.stringify(r.rules)} · ${r.maps} maps over 40 days · K.O. to result ${r.ko[0].took.toFixed(1)} s, ${r.ko[1].took.toFixed(1)} s when tapped`);
