@@ -194,7 +194,7 @@ export class World3D {
       this.pin(ctx, dpr, q.x, q.y + 2.55, 24, 46, (at) => { this.tags.push({ x: at.x, y: at.y, w: 34, h: 9 }); g._drawTag(ctx, p); }, 40, p.z);
     }
     const a = g.aim, cur = g.players[g.turn];
-    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, () => g._drawAimLabel(ctx, cur), 58, cur.z); }
+    if (a && ['aim', 'ai-aim', 'remote'].includes(g.state)) { const q = cur.body.getPosition(); this.pin(ctx, dpr, q.x, q.y + 3.25, 26, 46, (at) => { this.tags.push({ x: at.x, y: at.y, w: 56, h: 15 }); g._drawAimLabel(ctx, cur); }, 58, cur.z); }
     // where the last shot came down, and how it was aimed: what to change this time
     const L = cur.lastShot;
     if (L && g.state === 'aim' && !cur.isAI && !cur.remote) this.pin(ctx, dpr, L.x, L.y, 26, 46, () => g._drawLastShot(ctx, L), 60, L.z);
