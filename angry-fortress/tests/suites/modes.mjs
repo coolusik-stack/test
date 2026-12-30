@@ -23,7 +23,7 @@ export default {
       out.crown = [100 - a, a - b, b - g.players[1].hp];
       g = mk(C.battleOpts(C.stage('summer-3')));
       out.wind = [1, 3, 5].map((n) => Math.sign(g.rule.wind(g, n)));
-      g = mk(C.battleOpts(C.stage('autumn-well')));
+      g = mk(C.battleOpts(C.stage('autumn-overhang')));
       out.five = [Object.values(g.players[0].ammo).join(), g.players[1].hp];
       for (const k in g.players[0].ammo) g.players[0].ammo[k] = 0; g.turn = 0; g._afterTurn(); out.fiveLost = g.over && g.winner.id === 1;
       // 깡 샷: after 50 taken, once, stronger, and carried in the snapshot

@@ -492,6 +492,8 @@ function openStage(id) {
   }
   const lesson = !cheer && !(best[0]) && LESSONS[s.teach], box = $('#stage-teach');
   box.hidden = !lesson;
+  // (a lesson and a world's law together are more than a small screen holds: the law moves up a line)
+  if (lesson && law) { $('#stage-twist').hidden = true; $('#stage-rule').textContent = `${law.icon} ${law.name} · ${$('#stage-rule').textContent}`; }
   if (lesson) {
     box.querySelector('b').textContent = lesson[0];
     box.querySelector('span').textContent = lesson[1];

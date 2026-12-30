@@ -113,7 +113,7 @@ export default {
     t.check(o2.hat === 'leaf', 'the chosen hat did not show up in the match');
     t.check(o2.who === 'bambo', `the chosen captain did not show up in the match (${o2.who})`);
     t.check(o2.foe === 'dart', `stage 2's 솔방 should be 다트, was ${o2.foe}`);
-    t.check(o2.theme === 'blossom', `stage 2 should be on 벚꽃 분지, was ${o2.theme}`);
+    t.check(o2.theme === 'candy', `stage 2 should be on 과자 나라, was ${o2.theme}`);
     await page.waitForTimeout(1600);
     await t.shot(page, 'outfit');
 
@@ -126,7 +126,7 @@ export default {
       end(0); out.push(look());
       return out;
     });
-    t.check(JSON.stringify(cheer) === JSON.stringify([[0, 'sharp'], [0, 'sharp'], [1, 'easy'], [1, 'easy'], [2, 'gentle'], [0, 'sharp']]), `깡단 응원: ${JSON.stringify(cheer)}`);
+    t.check(JSON.stringify(cheer) === JSON.stringify([[0, 'normal'], [0, 'normal'], [1, 'easy'], [1, 'easy'], [2, 'gentle'], [0, 'normal']]), `깡단 응원: ${JSON.stringify(cheer)}`);
     await game(() => { const c = JSON.parse(localStorage.getItem('af.campaign')); c.lost = { 'spring-1': 2 }; localStorage.setItem('af.campaign', JSON.stringify(c)); });
     await page.click('#btn-pause'); await page.click('#btn-home'); await page.click('#btn-solo');
     await page.click('#camp-tabs button:nth-child(1)');
