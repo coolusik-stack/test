@@ -49,8 +49,10 @@ export class Terrain {
     // a mushroom cap is red, not grassy, and wood and leaves aren't either: no grass or plants inside
     // a 'cap', 'stalk', 'bark' or 'leaves' paint
     this.bare = this.paints.filter((p) => p.kind === 'cap' || p.kind === 'stalk' || p.kind === 'bark' || p.kind === 'leaves');
-    this.opLog = []; // every carve since generation, [x, y, r] in centimetres (quantised so peers agree)
+    this.opLog = []; // every carve since generation, [x, y, r] in centimetres (quantised so peers agree); [lift, rows, -1] is a lift moving
     this._generate(opts);
+    this._harden(opts.hard || []);
+    this.lifts = (opts.lifts || []).map((l) => ({ ...l, i0: Math.round(l.box[0] / this.cell), j0: Math.max(1, Math.round(l.box[1] / this.cell)), i1: Math.round(l.box[2] / this.cell), j1: Math.min(this.ny - 1, Math.round(l.box[3] / this.cell)), off: 0 }));
     this.f0 = this.f.slice();
     this.scar0 = this.scar.slice();
     this._contour();
@@ -82,6 +84,61 @@ export class Terrain {
     }
   }
 
+  // Stone, brass, a mansion's walls: ground no nut can dig ([{ box }] or [{ x, y, rx, ry }]).
+  _harden(list) {
+    this.hard = null;
+    if (!list.length) return;
+    this.hard = new Uint8Array(this.f.length);
+    const { nx, ny, cell, stride } = this;
+    for (const h of list) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const x = i * cell, y = j * cell, b = h.box;
+      if (b ? x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] : Math.hypot((x - h.x) / h.rx, (y - h.y) / h.ry) <= 1) this.hard[j * stride + i] = h.soft ? 0 : 1;
+    }
+  }
+
+  hardAt(x, y) {
+    if (!this.hard) return false;
+    const i = Math.round(x / this.cell), j = Math.round(y / this.cell);
+    return i >= 0 && j >= 0 && i <= this.nx && j <= this.ny && this.hard[j * this.stride + i] === 1;
+  }
+
+  // ---------- moving ground ----------
+  // A lift is a box of the map (its columns are nobody else's) that goes up and down whole.
+  liftAt(x, y) { return this.lifts.findIndex((l) => { const i = x / this.cell, j = y / this.cell; return i > l.i0 && i < l.i1 && j > l.j0 + l.off - 2 && j < l.j1 + l.off + 14; }); }
+
+  shift(k, rows) {
+    this.opLog.push([k, rows, -1]);
+    this._shiftRaw(k, rows);
+    this._contour();
+    this.version++;
+  }
+
+  _shiftRaw(k, rows) {
+    const l = this.lifts[k], { f, scar, stride, ny } = this, w = l.i1 - l.i0 + 1, a = Math.max(1, l.j0 + l.off), b = Math.min(ny - 1, l.j1 + l.off), h = b - a + 1;
+    if (!l || h <= 0) return;
+    const keepF = new Float32Array(w * h), keepS = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const q = (j + a) * stride + i + l.i0;
+      keepF[j * w + i] = f[q]; keepS[j * w + i] = scar[q];
+      f[q] = SDF_MAX; scar[q] = 0;
+    }
+    for (let j = 0; j < h; j++) {
+      const y = j + a + rows;
+      if (y < 1 || y > ny - 1) { for (let i = 0; i < w; i++) if (keepF[j * w + i] < 0) l.clip = (l.clip || 0) + 1; continue; }
+      for (let i = 0; i < w; i++) { const q = y * stride + i + l.i0; f[q] = keepF[j * w + i]; scar[q] = keepS[j * w + i]; }
+    }
+    l.off += rows;
+    for (const c of this.craters) if (c.x > l.i0 * this.cell && c.x < l.i1 * this.cell) c.y += rows * this.cell;
+  }
+
+  // how much solid ground (square metres) a lift is made of
+  liftArea(k) {
+    const l = this.lifts[k];
+    let n = 0;
+    for (let j = Math.max(1, l.j0 + l.off); j <= Math.min(this.ny - 1, l.j1 + l.off); j++) for (let i = l.i0; i <= l.i1; i++) if (this.f[j * this.stride + i] < 0) n++;
+    return n * this.cell * this.cell;
+  }
+
   _applyOp(op) {
     // op: {type:'add'|'sub', shape:'ellipse', x, y, rx, ry}
     const { nx, ny, cell, f, stride } = this;
@@ -94,7 +151,9 @@ export class Terrain {
       for (let i = i0; i <= i1; i++) {
         const dx = (i * cell - op.x) / op.rx;
         const dy = (j * cell - op.y) / op.ry;
-        const d = (Math.hypot(dx, dy) - 1) * m;
+        let d = (Math.hypot(dx, dy) - 1) * m;
+        if (op.shape === 'box') { const bx = Math.abs(i * cell - op.x) - op.rx + 0.25, by = Math.abs(j * cell - op.y) - op.ry + 0.25; d = Math.hypot(Math.max(0, bx), Math.max(0, by)) + Math.min(0, Math.max(bx, by)) - 0.25; }
+        if (op.shape === 'hex') { const hx = Math.abs(i * cell - op.x), hy = Math.abs(j * cell - op.y); d = Math.max(hx, hx * 0.5 + hy * 0.866) - op.rx; } // a honeycomb cell, point up
         const k = j * stride + i;
         if (op.type === 'add') f[k] = Math.min(f[k], clamp(d, -SDF_MAX, SDF_MAX));
         else {
@@ -192,7 +251,9 @@ export class Terrain {
     this.scar.set(this.scar0);
     this.opLog = ops.map((o) => [o[0], o[1], o[2]]);
     this.craters = [];
+    for (const l of this.lifts) l.off = l.clip = 0;
     for (const o of this.opLog) {
+      if (o[2] < 0) { this._shiftRaw(o[0], o[1]); continue; }
       if (this._carveRaw(o[0] / 100, o[1] / 100, o[2] / 100)) this._removeDust();
       this.craters.push({ x: o[0] / 100, y: o[1] / 100, r: o[2] / 100 });
     }
@@ -202,7 +263,7 @@ export class Terrain {
   }
 
   _carveRaw(cx, cy, r) {
-    const { nx, ny, cell, f, stride, scar } = this;
+    const { nx, ny, cell, f, stride, scar, hard } = this;
     const pad = 0.6;
     const i0 = Math.max(1, Math.floor((cx - r - pad) / cell));
     const i1 = Math.min(nx - 1, Math.ceil((cx + r + pad) / cell));
@@ -213,6 +274,7 @@ export class Terrain {
       for (let i = i0; i <= i1; i++) {
         const d = Math.hypot(i * cell - cx, j * cell - cy);
         const k = j * stride + i;
+        if (hard && hard[k]) continue;
         if (d < r + pad) scar[k] = 1;
         const v = r - d;
         if (v > f[k]) {
@@ -1046,6 +1108,8 @@ export function buildLandscape(layout, seed, flip = false, pick = null) {
     starts: def.starts || null, streams: def.streams || [],
     features: { ...(def.features || {}), fixed: true }, spots: def.spots, forts: def.forts,
     fixed: layout.fixed, backs: def.backs || [], paints: def.paints || [], flip,
+    laws: def.laws || {}, hard: def.hard || [], lifts: def.lifts || [], gadgets: def.gadgets || {}, rounds: def.rounds || [], props: def.props || [],
+    sea: def.sea ?? 1, flood: def.flood || null, soft: def.soft || 1, events: def.events || null, drop: def.drop ?? true,
   };
 }
 
@@ -1068,11 +1132,24 @@ function flipped(d, W) {
     sign: s.sign == null ? s.sign : fx(s.sign), signs: s.signs && s.signs.map(fx),
     dir: s.dir && -s.dir, to: s.to && { ...s.to, x: fx(s.to.x) },
   }));
-  o.forts = [d.forts[1], d.forts[0]].map((f) => ({ ...f, back: fx(f.back), facing: -f.facing }));
+  o.forts = d.forts && [d.forts[1], d.forts[0]].map((f) => ({ ...f, back: fx(f.back), facing: -f.facing }));
   const f = d.features || {};
   o.features = { ...f, trees: (f.trees || []).map((t) => ({ ...t, x: fx(t.x) })), crates: (f.crates || []).map((c) => ({ ...c, x: fx(c.x) })) };
   o.backs = (d.backs || []).map((b) => ({ ...b, x0: fx(b.x1), x1: fx(b.x0) }));
-  o.paints = (d.paints || []).map((p) => ({ ...p, x: p.x == null ? p.x : fx(p.x), box: p.box && [W - p.box[2], p.box[1], W - p.box[0], p.box[3]] }));
+  const fb = (b) => b && [W - b[2], b[1], W - b[0], b[3]];
+  o.paints = (d.paints || []).map((p) => ({ ...p, x: p.x == null ? p.x : fx(p.x), box: fb(p.box) }));
+  o.hard = (d.hard || []).map((h) => ({ ...h, x: h.x == null ? h.x : fx(h.x), box: fb(h.box) }));
+  o.lifts = (d.lifts || []).map((l) => ({ ...l, team: l.team == null ? l.team : team(l.team), box: fb(l.box) }));
+  o.rounds = (d.rounds || []).map((q) => ({ ...q, x: fx(q.x) }));
+  o.props = (d.props || []).map((q) => ({ ...q, x: fx(q.x), flip: !q.flip }));
+  if (d.laws) {
+    const L = d.laws, fp = ([x, y]) => [fx(x), y];
+    o.laws = { ...L, winds: (L.winds || []).map((w) => ({ ...w, box: fb(w.box), ax: -w.ax })), wells: (L.wells || []).map((w) => ({ ...w, x: fx(w.x) })), doors: (L.doors || []).map((q) => ({ ...q, a: fp(q.a), b: fp(q.b) })) };
+  }
+  if (d.gadgets) {
+    const G = d.gadgets;
+    o.gadgets = { ...G, balloons: G.balloons && G.balloons.map((b) => ({ ...b, x: fx(b.x) })), hands: G.hands && G.hands.map((h) => ({ ...h, x: fx(h.x), a0: 180 - h.a0, step: -h.step })) };
+  }
   return o;
 }
 

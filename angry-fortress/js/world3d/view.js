@@ -13,6 +13,7 @@ import { Plants } from './plants.js';
 import { Folk } from './folk.js';
 import { Blocks, Nuts, Trees, Props, Roots } from './things.js';
 import { Sky } from './sky.js';
+import { Stage } from './worlds.js';
 import { Fx } from './fx.js';
 import { Director } from './director.js';
 import { Studio } from './portrait.js';
@@ -47,6 +48,7 @@ function daylight(th) {
           : winter ? { sun: '#fff2e2', k: 2.7, sky: '#cfe2ff', ground: '#a8b4c8', h: 1.95, up: 0.85 }
             : { sun: '#fff0d2', k: 3.3, sky: '#c6e2ff', ground: '#a89474', h: 1.85, up: 1.0 };
   const side = (th.sun?.x ?? 0.7) < 0.5 ? -1 : 1;
+  Object.assign(L, th.day || {}); // another world, another sun
   return { ...L, dir: new THREE.Vector3(side * 0.62, L.up, 0.78).normalize() };
 }
 
@@ -80,7 +82,8 @@ export class World3D {
     this.blocks.trees = this.trees;
     this.nuts = new Nuts(game, scene);
     this.props = new Props(game, scene);
-    this.roots = new Roots(game, scene, this.land);
+    this.roots = game.theme.world ? null : new Roots(game, scene, this.land);
+    this.stage = game.theme.world || game.gadgets.any ? new Stage(game, scene, this.land, low) : null;
     this.plants = new Plants(game, scene, this.land, low);
     this.plants.build();
     this.folk = new Folk(game, scene);
@@ -112,10 +115,12 @@ export class World3D {
     if (done) {
       this.plants.build();
       this.props.reground();
+      this.stage?.reground();
       this.sky.flow();
       this.stats.buildMs = this.land.buildMs;
     }
     this.fx.spray = this.sky.spray;
+    this.land.ride();
     this.nuts.sync(dt);
     for (const n of this.nuts.gone) if (n.last && n.P.kind !== 'fall' && n.last[1] > WORLD.SEA) this.dir.landed(n.last[0], n.last[1]);
     this.dir.update(dt, vw, vh, shx, shy);
@@ -125,7 +130,8 @@ export class World3D {
     this.blocks.sync();
     this.trees.sync(dt, cam, this.focus);
     this.props.sync(dt);
-    this.roots.sync(dt);
+    this.roots?.sync(dt);
+    this.stage?.sync(dt);
     this.sky.sync(dt, cam, this.dir.look);
     this.fx.dizzy = this.folk.caps.map((c) => c.dizzy).filter(Boolean);
     this.fx.sync(dt, cam, this.dir.s.dist.v);
@@ -239,6 +245,7 @@ export class World3D {
   get terrainVersion() { return this.land.version; }
 
   dispose() {
+    this.stage?.dispose();
     for (const k of ['folk', 'blocks', 'nuts', 'trees', 'props', 'plants', 'sky', 'fx', 'land']) this[k].dispose();
     this.sun.shadow.map?.dispose();
     this.r.renderLists.dispose();

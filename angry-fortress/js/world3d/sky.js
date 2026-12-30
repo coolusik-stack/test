@@ -4,6 +4,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { lib } from './assets.js';
 import { col, mixc, damp, clamp, hash, windU } from './style.js';
 import { WORLD } from '../terrain.js';
+import { Surface, hasSurface } from './worlds.js';
 
 const FOV_SPAN = 1.95; // how wide the painted sky is, in radians
 
@@ -33,10 +34,12 @@ export class Sky {
     this.group = new THREE.Group();
     scene.add(this.group);
     this.fog = mixc(ab.shade, ab.cloud, 0.4);
-    scene.fog = new THREE.Fog(this.fog, 52, 170);
+    const solid = ab.kind && ab.kind !== 'cloud'; // something other than clouds below
+    scene.fog = new THREE.Fog(this.fog, solid ? 1052 : 52, 170);
     this._sky(th);
-    this._clouds(ab);
-    this._isles(th);
+    if (hasSurface(ab.kind)) this.floor = new Surface(scene, ab.kind, this.fog); else if (!solid) this._clouds(ab);
+    this.isles = [];
+    if (th.isles !== false && !th.world) this._isles(th);
     this._water(th);
     this._air(th);
   }
@@ -231,11 +234,13 @@ export class Sky {
 
   // ---------------------------------------------------------------- the air: seasonal drift, rain, wind
   _air(th) {
-    const kind = { petal: 1, leaf: 2, snow: 3, firefly: 4, pollen: 5, mist: 5 }[th.ambient] || 5;
+    const kind = { petal: 1, leaf: 2, snow: 3, firefly: 4, pollen: 5, mist: 5, ember: 4, stardust: 4, confetti: 2, bubble: 5 }[th.ambient] || 5;
+    const own = { ember: { c: ['#ffb04a', '#ff6a2a'], up: 1.3 }, stardust: { c: ['#fff0b0', '#ffc8ff'], up: 0 }, confetti: { c: ['#ff5a7a', '#ffd23f', '#5ac8f0', '#7ce07a'] }, bubble: { c: ['#e8fffa', '#b8f4f0'], up: 0.9, size: 0.17 } }[th.ambient] || {};
     const n = { 1: 90, 2: 60, 3: 240, 4: 60, 5: 60 }[kind] * (this.low ? 0.5 : 1);
     const cs = (th.leaf || ['#ffffff']).map((c) => col(c));
     const pc = { 1: [col('#ffd3e2'), col('#ffa9c6')], 2: cs, 3: [col('#ffffff')], 4: [col('#f6ff8a'), col('#b8ffb0')], 5: [col('#fff8d0'), col('#ffffff')] }[kind];
-    const size = { 1: 0.19, 2: 0.26, 3: 0.09, 4: 0.34, 5: 0.07 }[kind];
+    if (own.c) pc.splice(0, pc.length, ...own.c.map((c) => col(c)));
+    const size = own.size || { 1: 0.19, 2: 0.26, 3: 0.09, 4: 0.34, 5: 0.07 }[kind];
     const make = (count, vs, fs, uniforms, blending = THREE.NormalBlending) => {
       const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), s = [], c = [];
       g.index = q.index;
@@ -257,7 +262,7 @@ export class Sky {
     make(Math.round(n), `attribute vec4 seed; attribute vec3 tint; uniform float uTime, drift; uniform vec3 at; varying vec2 vu; varying vec3 vc; varying float va;
       void main() {
         vec3 box = vec3( 46.0, 24.0, 30.0 );
-        vec3 v = vec3( ${kind === 4 ? '0.0' : 'drift'} , ${{ 1: -0.75, 2: -0.95, 3: -1.7, 4: 0.0, 5: 0.08 }[kind].toFixed(2)} * uTime * ( 0.7 + seed.w * 0.6 ), 0.0 );
+        vec3 v = vec3( ${kind === 4 ? '0.0' : 'drift'} , ${(own.up ?? { 1: -0.75, 2: -0.95, 3: -1.7, 4: 0.0, 5: 0.08 }[kind]).toFixed(2)} * uTime * ( 0.7 + seed.w * 0.6 ), 0.0 );
         v.x += sin( uTime * ( 0.5 + seed.w ) + seed.x * 20.0 ) * ${kind === 4 ? '1.6' : '0.7'};
         v.y += cos( uTime * ( 0.4 + seed.z ) + seed.y * 20.0 ) * ${kind === 4 ? '1.1' : '0.25'};
         vec3 p = at + mod( seed.xyz * box + v - at + box * 0.5, box ) - box * 0.5;
@@ -333,12 +338,14 @@ export class Sky {
     const k = clamp((Math.abs(wind) - 1) / 12, 0, 1);
     this.gustU.k.value = damp(this.gustU.k.value, gust ? 1 : k * 0.6, 2, dt);
     this.gustU.run.value += Math.sign(wind || 1) * (6 + 20 * k + (gust ? 14 : 0)) * dt;
-    this.cloudU.sea.value = WORLD.SEA;
+    if (this.cloudU) this.cloudU.sea.value = WORLD.SEA;
+    this.floor?.sync();
     for (const i of this.isles) i.g.position.y = i.y + Math.sin(g.time * 0.35 + i.ph) * 0.5;
   }
 
   dispose() {
     this.dead = true;
+    this.floor?.dispose();
     this.scene.remove(this.group);
     for (const m of this.waters.children) m.geometry.dispose();
     for (const o of this.own) o.dispose();

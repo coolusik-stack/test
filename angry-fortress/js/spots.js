@@ -53,11 +53,11 @@ export function padAt(land, at, dir) {
 
 // Launch velocity for a bounce from (x, y) (cart centre) that peaks at the pad's apex and lands
 // with the cart resting on its target. Pure ballistics: the cart flies with no damping.
-export function padLaunch(pad, x, y) {
+export function padLaunch(pad, x, y, G = GRAV) {
   const y1 = pad.to.y + CART_R + 0.02;
-  const vy = Math.sqrt(2 * GRAV * Math.max(0.5, pad.apex - y));
-  const disc = Math.max(0, vy * vy - 2 * GRAV * (y1 - y));
-  const T = (vy + Math.sqrt(disc)) / GRAV;
+  const vy = Math.sqrt(2 * G * Math.max(0.5, pad.apex - y));
+  const disc = Math.max(0, vy * vy - 2 * G * (y1 - y));
+  const T = (vy + Math.sqrt(disc)) / G;
   return { vx: (pad.to.x - x) / T, vy };
 }
 

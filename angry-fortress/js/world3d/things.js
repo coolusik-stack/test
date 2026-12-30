@@ -132,7 +132,7 @@ export class Blocks {
       let m = this.map.get(B);
       if (!m) this.map.set(B, (m = this._make(B)));
       const p = B.body.getPosition();
-      m.position.set(p.x, p.y, 0);
+      m.position.set(p.x, p.y + this.g.gadgets.ride(p.x), 0);
       m.rotation.z = B.body.getAngle();
       const hp = clamp(B.hp / B.maxHp, 0, 1), step = hp > 0.85 ? 0 : hp > 0.6 ? 1 : hp > 0.3 ? 2 : 3;
       m.userData.m.material = blockMat(step, (B.flash || 0) > 0.35);
@@ -159,6 +159,7 @@ export class Nuts {
         const mesh = new THREE.Mesh(lib.geo['nut_' + (P.kind === 'kernel' ? 'kernel' : P.type)] || lib.geo.nut_acorn, lib.mat.nuts);
         mesh.castShadow = true;
         m.add(mesh);
+        if (P.kind === 'fallnut' && g.theme.rain) { mesh.geometry = lib.geo.nut_walnut; mesh.material = this._rain(g.theme.rain); }
         const s = P.spec.r / (P.kind === 'kernel' ? 0.22 : 0.38);
         m.userData = { mesh, s, spin: 0, born: g.time, kind: P.kind };
         this.scene.add(m);
@@ -203,6 +204,11 @@ export class Nuts {
     }
   }
 
+  // what falls from the sky here: shooting stars, burning rocks, sweets
+  _rain(kind) {
+    return (lib.mat['rain_' + kind] ||= new THREE.MeshStandardMaterial({ star: { color: '#fff4b0', emissive: '#ffd24d', emissiveIntensity: 1.1 }, lava: { color: '#5a2a1c', emissive: '#ff5a1a', emissiveIntensity: 1.2 }, candy: { color: '#ff7ab8', emissive: '#ff4a9c', emissiveIntensity: 0.35 } }[kind]));
+  }
+
   dispose() { for (const [, m] of this.map) this.scene.remove(m); }
 }
 
@@ -220,7 +226,7 @@ export class Trees {
     this.scene = scene;
     this.map = new Map();
     this.mats = {};
-    this.homes = game.forest.homes.map((h) => this._home(h));
+    this.homes = game.theme.world ? [] : game.forest.homes.map((h) => this._home(h)); // (worlds.js puts up its own)
   }
 
   // leaf colours, cooled by moonlight on a night map

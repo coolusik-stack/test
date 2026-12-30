@@ -215,7 +215,7 @@ export class Scene {
     const brush = new Path2D();
     const brushHi = new Path2D();
     for (let x = -2; x <= WORLD.W + 2; x += r.range(0.7, 1.4)) {
-      if (!land.onIsland(x - 0.8) || !land.onIsland(x + 0.8)) continue;
+      if (this.t.world || !land.onIsland(x - 0.8) || !land.onIsland(x + 0.8)) continue;
       const y = h(x);
       const s = r.range(0.7, 1.4);
       const top = -(y + 0.2);
@@ -231,6 +231,7 @@ export class Scene {
     const sp = land.spans;
     this.falls = [];
     const add = (x, dir) => this.falls.push({ x, dir, y: h(x) - 0.35, w: r.range(0.32, 0.5), ph: r() * TAU });
+    if (this.t.world) { this.streams = []; this.reeds = this.pads = null; return; } // (no springs on the moon)
     add(sp[0].a + 0.7, -1);
     add(sp[sp.length - 1].b - 0.7, 1);
     if (sp.length === 3) add(r() < 0.5 ? sp[1].a + 0.9 : sp[1].b - 0.9, r() < 0.5 ? -1 : 1);

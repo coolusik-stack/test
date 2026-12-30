@@ -2,7 +2,7 @@
 // integrator as the physics engine, then scores each landing per bird type. Besides damage it
 // weighs how much ground a shot takes out from under the other captain: on floating islands,
 // digging someone out is a win. Before it shoots it may drive somewhere better (planMove).
-import { GRAV, VMAX, WIND_ACC, AMMO, POUND_SPEED, CART_R, HEAD, THIN_GROUND, CRUMBLE, CLIFF_STOP, STAMINA_PER_M, CLIMB_COST, SUPPLY, KERNEL_FAN, FIRM, HOLLOW } from './config.js';
+import { VMAX, WIND_ACC, AMMO, POUND_SPEED, CART_R, HEAD, THIN_GROUND, CRUMBLE, CLIFF_STOP, STAMINA_PER_M, CLIMB_COST, SUPPLY, KERNEL_FAN, FIRM, HOLLOW } from './config.js';
 import { WORLD } from './terrain.js';
 import { nutPasses, cartPasses, shotLine, Z_FRONT, Z_BACK, SIDE_COST } from './side.js';
 import { hasSpot, spotsAt, padAt, PAD_COST, POCKET } from './spots.js';
@@ -102,31 +102,34 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   // forest: trunks, webs and stumps block; canopies slow a nut down once
   const forest = game.forest ? game.forest.aiObstacles() : { solid: [], soft: [] };
   for (const ob of forest.solid) addOb(ob);
+  for (const ob of game.gadgets.obstacles()) addOb(ob);
+  const balls = game.gadgets.targets(me.team), hang = game.gadgets.balloons.filter((b) => !b.popped && b.team !== me.team).length;
+  const laws = game.laws, soften = game.land.soft;
   const soft = forest.soft;
 
   const r = 0.36;
   const sim = (x, y, vx, vy, rad, maxT, selfCheck) => {
-    const steps = Math.round(maxT / H);
-    let entered = 0;
+    const steps = Math.round(maxT / H), q = { x, y, vx, vy };
+    let entered = 0, hops = selfCheck ? laws.bounce : 0;
     for (let i = 1; i <= steps; i++) {
-      vx += wax * H;
-      vy -= GRAV * H;
-      x += vx * H;
-      y += vy * H;
+      laws.step(q, H, wax);
+      x = q.x; y = q.y; vx = q.vx; vy = q.vy;
       for (let k = 0; k < soft.length; k++) {
         const c = soft[k];
         if (!(entered & (1 << k)) && Math.abs(x - c.x) < c.rad + rad && Math.hypot(x - c.x, y - c.y) < c.rad + rad) {
           entered |= 1 << k;
-          vx *= c.slow;
-          vy *= c.slow;
+          vx = q.vx *= c.slow;
+          vy = q.vy *= c.slow;
         }
       }
       const t = i * H;
       if (y < WORLD.SEA) return { x, y, t, vx, vy, kind: 'water' };
       if (x < -6 || x > WORLD.W + 6) return { x, y, t, vx, vy, kind: 'out' };
+      if (y < WORLD.H && hops > 0 && terrain.sample(x, y) < rad) { hops--; laws.rebound(q, terrain); q.x += q.vx * H; q.y += q.vy * H; continue; }
       if (y < WORLD.H && terrain.sample(x, y) < rad * 0.8) return { x, y, t, vx, vy, kind: 'terrain' };
       if (Math.hypot(x - ep.x, y - ep.y) < CART_R + rad || Math.hypot(x - ep.x, y - ep.y - HEAD.y) < HEAD.r + rad) return { x, y, t, vx, vy, kind: 'enemy' };
       if (selfCheck && t > 0.45 && (Math.hypot(x - mp.x, y - mp.y) < CART_R + rad || Math.hypot(x - mp.x, y - mp.y - HEAD.y) < HEAD.r + rad)) return { x, y, t, vx, vy, kind: 'self' };
+      for (const b of balls) if (Math.hypot(x - b.x, y - b.y) < b.r + rad) return { x, y, t, vx, vy, kind: 'balloon' };
       const list = buckets.get(Math.floor(x / 2));
       if (list) {
         const z = depth(x);
@@ -147,7 +150,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
     vx *= ns / sp; vy *= ns / sp;
     let earth = 0;
     for (let i = 0; i < 90; i++) {
-      vy -= GRAV * H; x += vx * H; y += vy * H;
+      vy -= laws.grav * H; x += vx * H; y += vy * H;
       if (Math.hypot(x - ep.x, y - ep.y) < CART_R + 0.3 || Math.hypot(x - ep.x, y - ep.y - HEAD.y) < HEAD.r + 0.3) return true;
       if (y < WORLD.SEA) return false;
       if (y < WORLD.H && terrain.sample(x, y) < 0) { earth += Math.hypot(vx, vy) * H; if (earth > 1.1) return false; }
@@ -198,8 +201,8 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   };
   const drillRem = (x, y) => {
     const D = AMMO.walnut.drill, rem = [];
-    for (let d = 0; d <= D.depth + 0.01; d += 0.45) rem.push([x, y - d, D.r]);
-    rem.push([x, y - D.depth, AMMO.walnut.blast.crater]);
+    for (let d = 0; d <= D.depth + 0.01; d += 0.45) rem.push([x, y - d, D.r * soften]);
+    rem.push([x, y - D.depth, AMMO.walnut.blast.crater * soften]);
     return rem;
   };
 
@@ -235,39 +238,43 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
       let dmg = 0;
       let abilityAt = null;
       if (hit.kind === 'self') dmg = -40;
+      else if (hit.kind === 'balloon') dmg = (type === 'acorn' ? 1 : -4) + (hang <= 1 ? 90 : 25); // the last one brings the island down
       else if (type === 'acorn') {
         if (hit.kind === 'enemy') dmg = 28.5 - Math.min(1, d) * 0.8; // the middle of the cart, not a graze
         else if (hit.kind === 'terrain' || hit.kind === 'block') dmg = d < 1.8 ? 12 * (1 - d / 1.8) : 0;
         if (hit.kind === 'terrain' && d < 4) {
           const sp = Math.hypot(hit.vx, hit.vy) || 1;
-          const rr = AMMO.acorn.dent * Math.min(1.2, Math.max(0.6, sp / 20));
+          const rr = soften * AMMO.acorn.dent * Math.min(1.2, Math.max(0.6, sp / 20));
           dmg += digScore([[hit.x + (hit.vx / sp) * r, hit.y + (hit.vy / sp) * r, rr]]);
         }
       } else if (type === 'burr') {
         if (hit.kind === 'enemy') dmg = AMMO.burr.blast.dmg + 6;
         else if (hit.kind === 'terrain' || hit.kind === 'block') {
           dmg = blastDmg(hit.x, hit.y, AMMO.burr.blast);
-          if (hit.kind === 'terrain' && d < 5) dmg += digScore([[hit.x, hit.y, AMMO.burr.blast.crater]]);
+          if (hit.kind === 'terrain' && d < 5) dmg += digScore([[hit.x, hit.y, AMMO.burr.blast.crater * soften]]);
           abilityAt = Math.max(0.1, hit.t - H * 2);
         }
         dmg -= (game.turnNo >> 1) % 2 ? 3.4 : 4.6; // save bombs for when they matter (and mix them with the pine nuts, which hit as hard)
       } else if (type === 'pinenut') {
         // the first moment on the way at which a straight dash would reach them
-        let x = rest.x, y = rest.y, vx = vx0, vy = vy0;
+        const q = { x: rest.x, y: rest.y, vx: vx0, vy: vy0 };
         for (let i = 1; i * H < Math.min(hit.t, 4); i++) {
-          vx += wax * H; vy -= GRAV * H; x += vx * H; y += vy * H;
+          laws.step(q, H, wax);
+          const { x, y, vx, vy } = q;
           if (i < 14 || i % 3) continue;
           const sp = Math.hypot(vx, vy), ns = Math.max(sp * 2.1, 32), ux = (vx / sp) * ns, tt = (ep.x - x) / ux;
           if (!(tt > 0 && tt < 0.75)) continue;
-          const yy = y + (vy / sp) * ns * tt - 0.5 * GRAV * tt * tt;
+          const yy = y + (vy / sp) * ns * tt - 0.5 * laws.grav * tt * tt;
           if (Math.abs(yy - ep.y - 0.35) < 0.55 && bolt(x, y, vx, vy)) { dmg = 37; abilityAt = i * H; break; }
         }
       } else if (type === 'peanut') {
         if (d < 6 && hit.t > 0.5) {
           for (const at of coarse ? [0.7] : [0.55, 0.7, 0.84]) {
             const T = hit.t * at, n = Math.round(T / H);
-            let x = rest.x, y = rest.y, vx = vx0, vy = vy0, v = 0;
-            for (let i = 0; i < n; i++) { vx += wax * H; vy -= GRAV * H; x += vx * H; y += vy * H; }
+            const q = { x: rest.x, y: rest.y, vx: vx0, vy: vy0 };
+            let v = 0;
+            for (let i = 0; i < n; i++) laws.step(q, H, wax);
+            const { x, y, vx, vy } = q;
             const sp = Math.hypot(vx, vy), a0 = Math.atan2(vy, vx);
             for (const da of [-KERNEL_FAN, 0, KERNEL_FAN]) {
               const k = sim(x, y, Math.cos(a0 + da) * sp, Math.sin(a0 + da) * sp, 0.22, 4, false), kd = Math.hypot(k.x - ep.x, k.y - ep.y);
@@ -282,9 +289,11 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
         // the walnut drills into the ground and blows the island out from under them
         const OFFS = [0, -0.9, 0.9, -1.5, 1.5];
         const found = new Map();
-        let x = rest.x, y = rest.y, vx = vx0, vy = vy0, px = x;
+        const q = { x: rest.x, y: rest.y, vx: vx0, vy: vy0 };
+        let px = rest.x;
         for (let i = 1; i * H < hit.t && found.size < OFFS.length; i++) {
-          vx += wax * H; vy -= GRAV * H; x += vx * H; y += vy * H;
+          if (laws.step(q, H, wax)) px = q.x;
+          const { x, y } = q;
           for (const o of OFFS) {
             const gx = ep.x + o;
             if (!found.has(o) && (px - gx) * (x - gx) <= 0 && y > ep.y + 1.2) found.set(o, { x, y, t: i * H });
@@ -361,7 +370,7 @@ export function dashNow(game, P, foe) {
   const p = P.body.getPosition(), v = P.body.getLinearVelocity(), e = foe.body.getPosition();
   const sp = Math.hypot(v.x, v.y) || 1, ns = Math.max(sp * 2.1, 32), tt = (e.x - p.x) / ((v.x / sp) * ns);
   if (!(tt > 0 && tt < 0.8)) return false;
-  return Math.abs(p.y + (v.y / sp) * ns * tt - 0.5 * GRAV * tt * tt - e.y - 0.35) < 0.4;
+  return Math.abs(p.y + (v.y / sp) * ns * tt - 0.5 * game.laws.grav * tt * tt - e.y - 0.35) < 0.4;
 }
 
 export function* planMove(game, me, difficulty) {
@@ -447,9 +456,11 @@ export function* planMove(game, me, difficulty) {
     // fall's damage), the clouds don't
     const under = ter.surfaceY(c.x, c.foot - th - 0.3);
     const drop = under > WORLD.SEA + 0.5 ? c.foot - under : Infinity;
-    const fall = drop === Infinity ? 45 : Math.min(45, 4 + 1.2 * Math.max(0, (Math.sqrt(2 * GRAV * drop) - 7.5) * 2.5));
+    const fall = drop === Infinity ? 45 : Math.min(45, 4 + 1.2 * Math.max(0, (Math.sqrt(2 * game.laws.grav * drop) - 7.5) * 2.5));
     if (th < CRUMBLE) v -= fall;
     else if (th < THIN_GROUND) v -= (THIN_GROUND - th) * 14 * (fall / 45);
+    const wet = c.foot - Math.max(WORLD.SEA, game.seaTarget) - (game.land.flood ? game.land.flood.step * 2 : 0);
+    if (game.land.flood && game.turnNo >= game.land.flood.from - 1 && wet < 3) v -= (3 - wet) * 14 * prof.notice;
     const edge = edgeDist(ter, c.x, c.foot);
     if (edge < 1.8) v -= (1.8 - edge) * 7;
     const here = spotsAt(land, { x: c.x, foot: c.foot }).filter((s) => s.kind !== 'pad');

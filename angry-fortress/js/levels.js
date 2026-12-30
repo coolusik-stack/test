@@ -1,5 +1,7 @@
 // Forest map themes (look + landscape layout), fort blueprints and neutral props.
 
+import { WORLD_THEMES, WORLD_ORDER } from './worlds.js';
+
 const PAL = {
   // shared soil tones, tweaked per theme below
   soil: { dirt: '#7a4a26', dirtLight: '#96603a', dirtDark: '#4f2c14', root: '#3e2210', pebble: '#b59a7a', pebble2: '#8c7358', pebbleDark: '#2e1a0c', outline: '#2e1a0c' },
@@ -524,8 +526,11 @@ for (const [id, b] of Object.entries(BACKDROP)) {
 // drawn backdrop until the picture has loaded, or if it can't.
 for (const id of Object.keys(THEMES)) THEMES[id] = { ...THEMES[id], skyArt: `assets/sky/${id}.webp` };
 
-// Menu order: through the year, spring to winter.
-export const THEME_ORDER = ['oak', 'blossom', 'paddy', 'shrooms', 'islet', 'mole', 'sunflower', 'night', 'pillars', 'bigtree', 'arch', 'tiers', 'decks', 'maple', 'cliffs', 'well', 'overhang', 'ring', 'ginkgo', 'pine', 'snowcliff', 'igloo', 'pavilion', 'crevasse', 'icecave', 'aurora'];
+Object.assign(THEMES, WORLD_THEMES);
+
+// Menu order: the other worlds first, then through the year, spring to winter.
+export { WORLD_ORDER };
+export const THEME_ORDER = [...WORLD_ORDER, 'oak', 'blossom', 'paddy', 'shrooms', 'islet', 'mole', 'sunflower', 'night', 'pillars', 'bigtree', 'arch', 'tiers', 'decks', 'maple', 'cliffs', 'well', 'overhang', 'ring', 'ginkgo', 'pine', 'snowcliff', 'igloo', 'pavilion', 'crevasse', 'icecave', 'aurora'];
 export const SEASONS = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 
 // Fort blueprints. x is measured from the fort's back edge toward the enemy,

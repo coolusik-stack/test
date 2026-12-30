@@ -25,7 +25,8 @@ export class ForestEvents {
     this.rainFx = 0; // shower strength on screen (looks only)
     // a shuffled cycle of all event kinds, fixed per match
     const r = rng((game.seed ^ 0x5eed7) >>> 0);
-    const kinds = KINDS.filter((k) => k !== 'gust' || game.windMax > 0);
+    const only = game.land.events; // some worlds have their own weather
+    const kinds = KINDS.filter((k) => (k !== 'gust' || game.windMax > 0) && (!only || only.includes(k)));
     this.order = [];
     for (let round = 0; round < 6; round++) {
       const bag = kinds.slice();
@@ -43,7 +44,7 @@ export class ForestEvents {
   kindFor(n) {
     const R = this.g.rule;
     if (R && R.event) return R.event(this.g, n);
-    if (n < EVENT_FIRST || this.g.opts.calm) return null; // the tutorial keeps the forest quiet
+    if (n < EVENT_FIRST || this.g.opts.calm || !this.order.length) return null; // the tutorial keeps the forest quiet
     const k = Math.floor((n - EVENT_FIRST) / EVENT_EVERY);
     const off = (n - EVENT_FIRST) % EVENT_EVERY;
     return off < EVENT_LEN ? this.order[k % this.order.length] : null;
@@ -59,7 +60,7 @@ export class ForestEvents {
     const now = this.kindFor(n);
     const next = !now && this.kindFor(n + 1) ? this.kindFor(n + 1) : null;
     const left = now && this.g.rule && this.g.rule.event ? 1 : now ? EVENT_LEN - ((n - EVENT_FIRST) % EVENT_EVERY) : 0;
-    return { now, next, left, starting: !!now && this.starts(n), name: EVENT_INFO[now || next]?.name, desc: EVENT_INFO[now || next]?.desc };
+    return { now, next, left, starting: !!now && this.starts(n), ...((this.g.theme.eventInfo || {})[now || next] || { name: EVENT_INFO[now || next]?.name, desc: EVENT_INFO[now || next]?.desc }) };
   }
 
   // ------------------------------------------------------------------ turn start
@@ -92,7 +93,7 @@ export class ForestEvents {
     for (let i = 0; i < 8; i++) {
       this.rainQueue.push({ t: 24 + i * 15 + Math.floor(g.lrng() * 10), x: g.rule && g.rule.rainAt && i < 6 ? g.rule.rainAt(g) + (g.lrng() - 0.5) * 9 : lerp(5, W - 5, g.lrng()) });
     }
-    g.fx.text(W / 2, 24, '도토리 비!', '#ffe45c', 1.0, { life: 1.4 });
+    g.fx.text(W / 2, 24, `${g.theme.eventInfo?.acornrain?.name || '도토리 비'}!`, '#ffe45c', 1.0, { life: 1.4 });
   }
 
   // ------------------------------------------------------------------ per physics tick
@@ -226,7 +227,7 @@ export class ForestEvents {
         g._sfx('land', { vol: 0.6 });
       }
       this._dropBody();
-    } else if (!d && !g.opts.calm && n >= DROP_FIRST && (n - DROP_FIRST) % DROP_EVERY === 0) {
+    } else if (!d && !g.opts.calm && g.land.drop && n >= DROP_FIRST && (n - DROP_FIRST) % DROP_EVERY === 0) {
       const r = rng(((g.seed ^ 0xd809) + n * 131) >>> 0);
       this.drop = { x: g.land.mid + r.range(-6, 6), y: 28, kind: r() < 0.5 ? 'nuts' : 'heal', landed: false, showY: 33 };
       this._dropBody();

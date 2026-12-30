@@ -13,7 +13,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, smooth } from './style.js';
 import { WORLD } from '../terrain.js';
-import { GRAV, WIND_ACC } from '../config.js';
+import { WIND_ACC } from '../config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const RAD = Math.PI / 180;
@@ -84,12 +84,10 @@ export class Director {
   // when and where a flying nut comes down (camera only: the match works it out for real)
   landing(P) {
     const q = P.body.getPosition(), v = P.body.getLinearVelocity(), t = this.g.terrain;
-    let x = q.x, y = q.y, vx = v.x, vy = v.y;
-    const h = 0.05;
-    for (let i = 1; i < 90; i++) {
-      vx += (this.g.wind || 0) * WIND_ACC * h;
-      vy -= GRAV * h;
-      x += vx * h; y += vy * h;
+    const h = 0.05, L = this.g.laws, k = { x: q.x, y: q.y, vx: v.x, vy: v.y, gone: P.gone || 0 };
+    for (let i = 1; i < 130; i++) {
+      L.step(k, h, (this.g.wind || 0) * WIND_ACC);
+      const { x, y } = k;
       if (y < WORLD.SEA || x < -4 || x > WORLD.W + 4) return { x: clamp(x, 0, WORLD.W), y: Math.max(y, WORLD.SEA + 2), t: i * h, miss: true };
       if (t.solid(x, y)) return { x, y, t: i * h };
       for (const p of this.g.players) if (p !== P.owner && !p.dead) { const w = p.body.getPosition(); if (Math.hypot(w.x - x, w.y + 0.4 - y) < 1.4) return { x, y, t: i * h, p }; }

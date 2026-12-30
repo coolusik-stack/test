@@ -542,6 +542,7 @@ export class Forest {
   // ------------------------------------------------------------------ drawing
   drawBehind(ctx, aboveGround = false) {
     if (!Art.drawHomeTree) return;
+    if (this.g.theme.world) { for (const h of this.homes) this._pole(ctx, h); return; }
     for (const h of this.homes) {
       ctx.save();
       if (aboveGround) {
@@ -553,6 +554,14 @@ export class Forest {
       Art.drawHomeTree(ctx, { x: h.x, y: -h.y, team: h.team, facing: h.facing, time: this.g.time, seed: h.seed, season: this.g.theme.season, wind: this.g.wind });
       ctx.restore();
     }
+  }
+
+  // the other worlds have no home trees: the side's flag on a pole
+  _pole(ctx, h) {
+    const w = Math.sin(this.g.time * 3 + h.x) * 0.08;
+    ctx.fillStyle = '#8a5a34'; ctx.fillRect(h.x - 0.07, -h.y - 4.4, 0.14, 4.5);
+    ctx.fillStyle = h.team ? '#2f9be8' : '#f0572f';
+    ctx.beginPath(); ctx.moveTo(h.x, -h.y - 4.3); ctx.lineTo(h.x + 1.7, -h.y - 3.8 + w); ctx.lineTo(h.x, -h.y - 3.3); ctx.fill();
   }
 
   drawFront(ctx, view) {

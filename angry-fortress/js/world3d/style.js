@@ -32,9 +32,9 @@ export function stylise() {
     uniform float fogFar;
   #endif`;
   C.fog_fragment = `#ifdef USE_FOG
-    float fogFactor = 0.92 * smoothstep( fogNear, fogFar, vFogDepth );
+    float fogFactor = 0.92 * smoothstep( fogNear > 500.0 ? fogNear - 1000.0 : fogNear, fogFar, vFogDepth ); // (a near of 1000 and more: no mist below)
     float mist = 1.0 - smoothstep( ${MIST.bottom.toFixed(1)}, ${MIST.top.toFixed(1)}, vFogY );
-    fogFactor = max( fogFactor, mist * mist * 0.8 );
+    fogFactor = max( fogFactor, mist * mist * 0.8 * step( fogNear, 500.0 ) );
     gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
   #endif`;
 }

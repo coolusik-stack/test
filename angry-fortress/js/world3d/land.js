@@ -32,18 +32,25 @@ export class Land {
       this.front[i] = 3.3 + 0.35 * Math.sin(x * 0.31 + s) + 0.25 * Math.sin(x * 0.83 + s * 2); // (carts use up to z 1.6)
       this.back[i] = 5.2 + 0.9 * Math.sin(x * 0.27 + s * 3) + 0.5 * Math.sin(x * 0.71 + s);
     }
+    this._rounds(game.land.rounds || []);
     this.grain = new Float32Array(t.f.length * NZ).fill(9); // the rock's roughness at each grid point, worked out once
     this.paintCols = this._paints();
+    this.flat = game.theme.ground.smooth || 0; // built things (hulls, towers, honeycomb) are smoother than rock
+    this.shape = game.theme.ground.shape;
     this.mat = this._material();
     this.strips = [];
-    for (let i0 = 0; i0 < t.nx; i0 += STRIP) this.strips.push({ i0, i1: Math.min(t.nx, i0 + STRIP), mesh: null });
+    // (an island that rides up and down has strips of its own, which move with it instead of being made again)
+    const cuts = [0, ...t.lifts.flatMap((l) => [l.i0, l.i1]).sort((a, b) => a - b), t.nx];
+    for (let c = 1; c < cuts.length; c++) for (let i0 = cuts[c - 1]; i0 < cuts[c]; i0 += STRIP) this.strips.push({ i0, i1: Math.min(cuts[c], i0 + STRIP), mesh: null, lift: t.lifts.findIndex((l) => l.i0 <= i0 && l.i1 > i0), off: 0 });
+    this.offNow = 0;
     this.ops = 0;
     this.version = -1;
   }
 
   // ground made of other stuff: mushroom caps, a giant tree's wood, snow bricks, a rainbow
   _paints() {
-    const C = { cap: '#e0483a', stalk: '#f2e6cc', bark: '#80583a', leaves: '#5fae3a', snow: '#f4f9ff', rainbow: '#ffffff' };
+    const C = { cap: '#e0483a', stalk: '#f2e6cc', bark: '#80583a', leaves: '#5fae3a', snow: '#f4f9ff', rainbow: '#ffffff',
+      block: '#e6bc78', plank: '#a8703c', plank2: '#8a5c40', brass: '#dca63c', brick: '#a8503a', bricks: '#a690c8', donut: '#ff86bc', cream: '#fff2dc', choco: '#7a4426', jade: '#3f9c84', pillar: '#d8483c', coral: '#ff8a80', coral2: '#d08ae8', pinkstar: '#ff86c0', mint: '#5cd0b4', moonlet: '#c8b4f0' };
     return (this.t.paints || []).map((p) => ({ ...p, c: col(C[p.kind] || '#ffffff') }));
   }
 
@@ -95,7 +102,7 @@ export class Land {
         a += l[k] * l[(k + 3) % n] - l[(k + 2) % n] * l[k + 1];
         x0 = Math.min(x0, l[k]); x1 = Math.max(x1, l[k]); y0 = Math.min(y0, l[k + 1]); y1 = Math.max(y1, l[k + 1]);
       }
-      if (a < 0) mark(x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5, (x, y) => x > x0 - 0.4 && x < x1 + 0.4 && y > y0 - 0.4 && y < y1 + 0.4);
+      if (a < 0 && !(this.g.land.rounds || []).some((q) => Math.hypot(q.x - (x0 + x1) / 2, q.y - (y0 + y1) / 2) < 1.5)) mark(x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5, (x, y) => x > x0 - 0.4 && x < x1 + 0.4 && y > y0 - 0.4 && y < y1 + 0.4);
     }
     // a hollow open at its ends, while its roof stands
     for (const b of this.t.backs || []) mark(b.x0, b.y0 - 0.3, b.x1, b.y1 + 0.6, (x, y) => { for (let q = y; q < b.y1 + 3; q += 0.5) if (this.t.solid(x, q) && q > y) return true; return false; });
@@ -103,21 +110,49 @@ export class Land {
 
   // Inside (< 0) or outside the rock at grid column i, row j, depth z.
   dens(i, j, z, layer = -1) {
-    const t = this.t, k = j * t.stride + i, f = this.F[k];
-    const x = i * t.cell, y = j * t.cell, du = this.du[k];
+    const t = this.t, k = j * t.stride + i, f = this.F[k], o = this.offNow;
+    const x = i * t.cell, y = (j - o) * t.cell, du = this.du[k];
     if (f > 1.4 && !this.cave[k]) return f;
     let n;
-    if (layer < 0) n = wave(x, y, z);
+    if (layer < 0 || o) n = wave(x, y, z);
     else if ((n = this.grain[k * NZ + layer]) > 8) n = this.grain[k * NZ + layer] = wave(x, y, z);
+    if (this.flat) n *= this.flat;
     const deep = smooth(du, 0.2, 1.6);
-    const D = (z > 0 ? this.front[i] : this.back[i]) * (1 - 0.55 * smooth(du, 0.8, 9)) + n * 0.45 * deep;
+    const own = this.own ? this.own[(j - o) * t.stride + i] : 0;
+    const D = own ? own + n * 0.08 : (z > 0 ? this.front[i] : this.back[i]) * this.girth(du, y) + n * 0.45 * deep;
     // the edge of the outline, roughened: gently where carts drive, freely elsewhere
     const a = f + n * (0.03 + 0.2 * deep) * (Math.abs(z) < 1 ? 0.6 : 1) + 0.05 * Math.max(0, Math.abs(z) - 2.2) * smooth(du, 0.5, 5);
     const b = Math.abs(z) - D;
-    const K = 0.9, h = clamp(0.5 + (0.5 * (a - b)) / K, 0, 1);
+    const K = own ? 0.4 : 0.9, h = clamp(0.5 + (0.5 * (a - b)) / K, 0, 1);
     let d = b * (1 - h) + a * h + K * h * (1 - h);
     if (this.cave[k]) d = Math.min(d, Math.max(z + 2.1 + n * 0.35, -z - this.back[i] + 0.5)); // a cave's back wall
     return d;
+  }
+
+  // Things with a depth of their own: a planet is a ball, a donut's ring a tube, a gear a flat plate.
+  _rounds(list) {
+    this.own = null;
+    const t = this.t;
+    if (this.g.theme.ground.shape === 'hill') for (let i = 0; i <= t.nx; i++) { // the two ends of the land are rounded off
+      const x = i * t.cell, k = 0.5 + 0.5 * smooth(Math.min(x, WORLD.W - x), 0.4, 6.5);
+      this.front[i] *= k; this.back[i] *= k;
+    }
+    if (!list.length) return;
+    this.own = new Float32Array(t.f.length);
+    for (const q of list) for (let j = 0; j <= t.ny; j++) for (let i = 0; i <= t.nx; i++) {
+      const x = i * t.cell - q.x, y = j * t.cell - q.y, d = Math.hypot(x, y), k = j * t.stride + i;
+      if (q.box ? Math.abs(x) > q.box[0] || Math.abs(y) > q.box[1] : d > q.r + 0.9) continue;
+      let z = q.z;
+      if (q.kind === 'ball') { z = q.z * Math.max(0, 1 - (d / q.r) ** 2) ** 0.72; if (q.stand && y > 0) z = Math.max(z, q.stand * smooth(y, 0, q.r * 0.6)); } else if (q.kind === 'tube') z = q.z * Math.sqrt(Math.max(0, 1 - ((d - q.ring) / q.w) ** 2));
+      this.own[k] = Math.max(this.own[k], z, 0.12);
+    }
+  }
+
+  // How broad the rock is, against its top: a floating island tapers away below, a mountain spreads,
+  // a ship's hull draws in to its keel.
+  girth(du, y) {
+    const w = this.shape;
+    return w === 'hill' ? 1 + 0.3 * smooth(du, 0.8, 8) : w === 'hull' ? 0.3 + 0.7 * smooth(y, 0.5, 10.5) : w === 'wall' ? 1 : 1 - 0.55 * smooth(du, 0.8, 9);
   }
 
   // Height of the top at (x, z), looking down from just above `y`.
@@ -140,9 +175,17 @@ export class Land {
     if (t.version !== this.version) {
       const first = this.version < 0;
       let dirty = this.strips;
+      const all = t.opLog.slice(this.ops);
+      // only islands on the move: carry their strips along
+      if (!first && all.length && all.every((o) => o[2] < 0)) {
+        this.version = t.version; this.ops = t.opLog.length;
+        this._survey();
+        this.moving = true;
+        return this.g.gadgets.busy ? false : !this.todo?.length;
+      }
       // only the strips the new holes touch (everything after a rewind)
       if (!first && t.opLog.length > this.ops) {
-        const news = t.opLog.slice(this.ops);
+        const news = all.filter((o) => o[2] >= 0);
         dirty = this.strips.filter((s) => news.some(([x, , r]) => (x + r) / 100 + 1.6 > s.i0 * t.cell && (x - r) / 100 - 1.6 < s.i1 * t.cell));
         this.changed = news.map(([x, y, r]) => ({ x: x / 100, y: y / 100, r: r / 100 }));
       } else this.changed = null;
@@ -156,6 +199,7 @@ export class Land {
       this.todo.sort((p, q) => Math.abs((q.i0 + q.i1) * 0.125 - c.x) - Math.abs((p.i0 + p.i1) * 0.125 - c.x));
       this.fresh = true;
     }
+    if (this.moving && !this.g.gadgets.busy && !this.todo?.length) { this.moving = false; return true; }
     if (!this.todo?.length) return false;
     const t0 = performance.now();
     this._mesh(this.todo.pop());
@@ -163,7 +207,13 @@ export class Land {
     return !this.todo.length;
   }
 
+  // the strips of a riding island, where it is now
+  ride() {
+    for (const s of this.strips) if (s.lift >= 0 && s.mesh) s.mesh.position.y = this.t.lifts[s.lift].off * this.t.cell + this.g.gadgets.ease(s.lift);
+  }
+
   _mesh(s) {
+    const off = (this.offNow = s.lift >= 0 ? this.t.lifts[s.lift].off : 0), dy = off * this.t.cell;
     const t = this.t, cell = t.cell, F = this.F, stride = t.stride;
     const a = Math.max(0, s.i0 - 1), ni = s.i1 - a, nj = t.ny; // one cell of overlap on the left
     const W = ni + 1, H = nj + 1;
@@ -185,8 +235,8 @@ export class Land {
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         if (!need[j * W + i]) continue;
-        const kk = j * stride + i + a, n = (j * W + i) * NZ, f = F[kk], shrink = 1 - 0.55 * smooth(this.du[kk], 0.8, 9), cave = this.cave[kk];
-        const zf = this.front[i + a] * shrink, zb = this.back[i + a] * shrink;
+        const kk = j * stride + i + a, n = (j * W + i) * NZ, f = F[kk], shrink = this.girth(this.du[kk], (j - off) * cell), cave = this.cave[kk];
+        const own = this.own ? this.own[(j - off) * stride + i + a] : 0, zf = own || this.front[i + a] * shrink, zb = own || this.back[i + a] * shrink;
         for (let k = 0; k < NZ; k++) {
           const z = Z0 + k * CZ, d = z > 0 ? z - zf : -z - zb;
           // well inside or well outside needs no detail (most of the grid)
@@ -222,11 +272,11 @@ export class Land {
         const L = Math.hypot(gx, gy, gz) || 1;
         gx /= L; gy /= L; gz /= L;
         V[n0 + k] = pos.length / 3;
-        pos.push(x, y, z);
+        pos.push(x, y - dy, z);
         nor.push(gx, gy, gz);
         // what it is made of here
         const kk = j * stride + i + a;
-        const pa = this.paintCols.length ? this.paintAt(x, y, pc) : 0;
+        const pa = this.paintCols.length ? this.paintAt(x, y - dy, pc) : 0;
         const bare = pa > 0.4 && this.paintCols.some((p) => p.kind !== 'snow' && p.kind !== 'rainbow');
         const sc = (scar[kk] + scar[kk + 1] + scar[kk + stride] + scar[kk + stride + 1]) / 4;
         let burn = 0;
@@ -276,13 +326,14 @@ export class Land {
     } else { s.mesh.geometry.dispose(); s.mesh.geometry = g; }
     s.mesh.visible = idx.length > 0;
     if (idx.length) g.computeBoundingSphere();
+    this.offNow = 0;
   }
 
   _material() {
-    const st = this.g.theme.ground;
+    const th = this.g.theme, st = th.ground;
     const tones = st.rockTones || [mixc(st.dirtDark, '#8a8590', 0.35), mixc(st.dirtDark, st.pebble2 || '#8c7358', 0.45), mixc(st.dirtDark, '#a8a2a8', 0.45)].map((c) => '#' + c.getHexString());
-    const kind = { strata: 1, slabs: 2, shards: 3, roots: 4 }[st.rock] || 0;
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    const kind = { strata: 1, slabs: 2, shards: 3, roots: 4, wax: 5 }[st.rock] || 0;
+    const m = new THREE.MeshStandardMaterial({ roughness: st.gloss ?? 0.95, metalness: 0, side: THREE.DoubleSide });
     const U = {
       tG: { value: lib.tex.ground }, tN: { value: lib.tex.groundn }, tR: { value: lib.tex.grass },
       cGrass: { value: col(st.grass) }, cGrassD: { value: col(st.grassDark) }, cGrassL: { value: col(st.grassLight || st.grass) },
@@ -328,6 +379,7 @@ export class Land {
         float edge = min( smoothstep( 0.0, 0.12, sf ) * smoothstep( 1.0, 0.9, sf ), smoothstep( 0.0, 0.05, sg ) * smoothstep( 1.0, 0.95, sg ) );
         vec3 slab = mix( mix( cA, cB, hsh( vec2( si, sj ) ) ), cC, step( 0.6, hsh( vec2( sj, si + 4.0 ) ) ) ) * ( 0.55 + 0.5 * edge );
         soil = mix( soil, slab, rockK * bl.z + rockK * bl.x * 0.8 ); rock = mix( rock, slab * 1.05, 0.85 );` : ''}
+        ${kind === 5 ? `soil = mix( cDirtL, cDirt, smoothstep( 0.2, 0.8, big ) ); rock = mix( soil, cC, 0.5 ); stone *= 0.25;` : ''}
         ${kind === 3 ? `float ic = abs( nse( vW.xy * 0.9 + vW.z ) - 0.5 ) * 2.0;
         soil = mix( mix( cA, cB, big ), cC, smoothstep( 0.75, 1.0, 1.0 - ic ) ); rock = soil * 1.06; stone *= 0.35;` : ''}
         vec3 base = mix( soil, mix( rock, cPeb, 0.18 + 0.25 * ( 1.0 - rockK ) ), stone );
@@ -348,16 +400,29 @@ export class Land {
         vec2 sc = vW.xz * 0.9 + vec2( 0.0, 0.5 * floor( vW.x * 0.9 ) ); vec2 si2 = floor( sc );
         float sr = length( ( fract( sc ) - 0.5 - 0.22 * ( vec2( hsh( si2 ), hsh( si2 + 5.0 ) ) - 0.5 ) ) ) - 0.12 - 0.17 * hsh( si2 + 9.0 );
         pcol = mix( pcol, vec3( 0.95, 0.9, 0.82 ) * ( 0.7 + 0.45 * T.b ), capK * smoothstep( 0.03, -0.02, sr ) );
+        ${st.pattern === 'plank' ? `float pb = vW.y * 2.1 + 0.12 * sin( vW.x * 0.35 ); float pi0 = floor( pb ), pf = fract( pb ); float px = vW.x * 0.3 + hsh( vec2( pi0, 2.0 ) ) * 5.0;
+          float topP = smoothstep( 0.6, 0.8, wn.y ); float pz = fract( vW.z * 2.1 ), pzi = floor( vW.z * 2.1 );
+          float seam = mix( smoothstep( 0.0, 0.1, pf ) * smoothstep( 1.0, 0.9, pf ), smoothstep( 0.0, 0.1, pz ) * smoothstep( 1.0, 0.9, pz ), topP );
+          float tone = mix( hsh( vec2( pi0, floor( px ) ) ), hsh( vec2( pzi, 4.0 ) ), topP ); float grn = nse( vec2( vW.x * 1.2, mix( vW.y, vW.z, topP ) * 14.0 ) );
+          pcol = vPaint.rgb * ( 0.7 + 0.45 * tone + 0.22 * ( grn - 0.5 ) ) * ( 0.45 + 0.55 * seam ) * ( 1.0 - 0.35 * smoothstep( 0.05, 0.0, fract( px ) ) * ( 1.0 - topP ) );` : ''}
+        ${st.pattern === 'brick' || st.pattern === 'block' ? `{ float sc = ${st.pattern === 'brick' ? '2.2' : '1.0'}; float ry = vW.y * sc, ri = floor( ry ), rf = fract( ry ); float rx = ( bl.x > 0.5 ? vW.z : vW.x ) * sc * ${st.pattern === 'brick' ? '0.5' : '0.55'} + 0.5 * mod( ri, 2.0 ) + 0.08 * hsh( vec2( ri, 1.0 ) ), rj = floor( rx ), rg = fract( rx );
+          float ed = smoothstep( 0.0, 0.09, rf ) * smoothstep( 1.0, 0.91, rf ) * smoothstep( 0.0, 0.045, rg ) * smoothstep( 1.0, 0.955, rg ); float tn = hsh( vec2( ri, rj ) );
+          vec3 br = vPaint.rgb * ( 0.72 + 0.42 * tn ) * ( 0.5 + 0.5 * ed ) * ( 0.75 + 0.4 * T.r );
+          pcol = mix( br, pcol, max( smoothstep( 0.55, 0.8, wn.y ) * ${st.pattern === 'brick' ? '0.0' : '0.6'}, step( 0.4, vPaint.g ) * ${st.pattern === 'brick' ? '1.0' : '0.0'} ) ); }` : ''}
+        ${th.id === 'candy' ? `{ vec2 sp = vW.xz * 2.4 + vW.y * 1.7; vec2 si9 = floor( sp ); vec2 q9 = fract( sp ) - 0.5; float an = hsh( si9 ) * 6.28; q9 = vec2( cos( an ) * q9.x + sin( an ) * q9.y, -sin( an ) * q9.x + cos( an ) * q9.y ); float on = step( 0.45, hsh( si9 + 3.0 ) ) * step( abs( q9.x ), 0.26 ) * step( abs( q9.y ), 0.075 );
+          vec3 spc = hsh( si9 + 5.0 ) < 0.33 ? vec3( 1.0, 0.75, 0.1 ) : hsh( si9 + 5.0 ) < 0.66 ? vec3( 0.2, 0.65, 1.0 ) : vec3( 1.0, 1.0, 1.0 ); base = mix( base, spc, on * grassK * 0.9 ); if ( vPaint.r > 0.9 && vPaint.g < 0.35 ) pcol = mix( pcol, spc, on * smoothstep( 0.2, 0.6, wn.y ) ); }` : ''}
         base = mix( base, pcol, vPaint.a );
         // fresh soil round a crater, charred at the rim
         base = mix( base, mix( cDirtD, vec3( 0.05, 0.03, 0.02 ), 0.35 ) * ( 0.45 + 0.9 * T.r ), vAux.z * 0.8 );
         base *= vAux.w;
+        ${th.id === 'volcano' ? 'float hc = abs( nse( vW.xy * 0.42 + vW.z * 0.3 ) - 0.5 ) + 0.35 * abs( nse( vW.xy * 1.3 + 4.0 ) - 0.5 ); float hot = smoothstep( 0.075, 0.0, hc ) * smoothstep( 0.6, 2.6, vAux.y ) * smoothstep( 0.35, 0.6, nse( vW.xy * 0.16 + 2.0 ) );' : ''}
         diffuseColor.rgb = base;
         float bump = mix( 1.5, 0.0, grassK ) * ( 1.0 - vPaint.a * 0.6 );
         gNrm = normalize( wn + bump * ( vec3( bz, 0.0 ) * bl.z + vec3( 0.0, bx.y, bx.x ) * bl.x + vec3( by.x, 0.0, by.y ) * bl.y ) );`)
+        .replace('#include <emissivemap_fragment>', th.id === 'volcano' ? 'totalEmissiveRadiance += vec3( 1.9, 0.42, 0.05 ) * hot;' : '#include <emissivemap_fragment>')
         .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( gNrm, 0.0 ) ).xyz );');
     };
-    m.customProgramCacheKey = () => 'land' + kind;
+    m.customProgramCacheKey = () => 'land' + kind + (st.pattern || '') + (th.id === 'candy' ? 'c' : th.id === 'volcano' ? 'v' : '');
     return m;
   }
 

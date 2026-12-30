@@ -95,7 +95,7 @@ export class Plants {
     const kinds = this.winter ? ['bush', 'rock', 'bush', 'rock'] : { summer: ['bush', 'sun', 'rock', 'fern'], autumn: ['bush', 'shroom', 'rock', 'bush'], spring: ['bush', 'shroom', 'fern', 'rock'] }[g.theme.season] || ['bush', 'rock', 'fern', 'shroom'];
     // ---- on top
     const gap = this.low ? 0.6 : 0.4;
-    land.eachTop(gap, (x, y, u, s) => {
+    if (st.tufts !== false) land.eachTop(gap, (x, y, u, s) => {
       if (land.paintCols.length && land.paintAt(x, y - 0.1, paint) > 0.4) return;
       const i = clamp(Math.round(x / t.cell), 1, t.nx - 1), zf = land.front[i] - 0.35, zb = land.back[i] - 0.8;
       const slope = new V3(0, 1, 0);
@@ -117,7 +117,7 @@ export class Plants {
       const lay = (key, z, sc, color, sink = 0.03) => { const ty = land.topAt(x, y, z); if (ty != null && Math.abs(ty - y) < 1) put(key, x, ty - sink, z, sc, hash(s, 9) * 6.28, color); };
       for (let k = 0; k < 2; k++) {
         const a = hash(s, 10 + k), front = k === 1, z = spot(hash(s, 12 + k), front);
-        if (a > 0.62) continue;
+        if (a > 0.62 || !decor.length) continue;
         const kind = decor[Math.floor(hash(s, 14 + k) * decor.length)];
         const v = 0.8 + 0.5 * hash(s, 16 + k);
         if (kind === 'fern' || kind === 'needles') lay('fern', z, v * (front ? 0.62 : 0.95));
@@ -130,13 +130,14 @@ export class Plants {
         else if (kind === 'leaves') lay('litter', z, v * 1.2, c.copy(col(leaves[Math.floor(hash(s, 18 + k) * leaves.length)])), 0);
       }
       const a = hash(s, 30);
+      if (st.smooth) return;
       if (a < 0.12) lay('pebbles', spot(hash(s, 31), hash(s, 32) < 0.5), 0.8 + hash(s, 33), stone);
       else if (a < 0.17 && free(x)) lay(['rock1', 'rock2', 'rock3'][Math.floor(hash(s, 34) * 3)], spot(0.3 + 0.7 * hash(s, 31), false), 0.7 + hash(s, 33) * 0.9, stone, -0.1);
       if (this.winter && a > 0.6 && a < 0.8) lay('snow', spot(hash(s, 31), a < 0.7), [0.7 + hash(s, 33) * 0.8, 1, 0.8], null, 0.02);
       // big round bushes along the back edge close the picture off
       // in clumps with open sky between, each clump of its own kind
       const wv = Math.sin(x * 0.42 + sd) + 0.6 * Math.sin(x * 1.05 + sd * 1.7);
-      if (wv > 0.12 && hash(s, 35) < 0.42 && free(x) && u > 0.8) {
+      if (st.tufts !== false && wv > 0.12 && hash(s, 35) < 0.42 && free(x) && u > 0.8) {
         const z = -zb + 0.5 + hash(s, 36) * 0.8, k = kinds[Math.floor((x * 0.42 + sd) / 6.283 + 40) % kinds.length], b = 0.85 + 0.3 * hash(s, 37);
         if (k === 'bush') lay('bush', z, (1.5 + hash(s, 38) * 0.9) * b, null, 0.15);
         else if (k === 'rock') { lay(['rock1', 'rock2', 'rock3'][Math.floor(hash(s, 39) * 3)], z, (1.6 + hash(s, 38) * 1.4) * b, stone, -0.05); if (hash(s, 41) < 0.6) lay(this.winter ? 'snow' : 'fern', z + 0.9, 1.2, null); }
@@ -147,7 +148,7 @@ export class Plants {
     });
     // ---- boulders in the rock face
     const F = t.f;
-    for (let s = 0; s < 420; s++) {
+    if (!st.smooth) for (let s = 0; s < 420; s++) {
       const x = hash(s, 60) * WORLD.W, y = hash(s, 61) * 26 + 1.5;
       const i = Math.round(x / t.cell), j = Math.round(y / t.cell), k = j * t.stride + i;
       if (i < 2 || i > t.nx - 2 || F[k] > -0.9 || land.du[k] < 1.5 || land.cave[k]) continue;
@@ -169,7 +170,7 @@ export class Plants {
     // ---- hanging underneath
     const under = st.under, ice = st.drip === 'ice';
     const rockC = st.rockTones ? col(st.rockTones[1]) : mixc(st.dirtDark, '#8a8590', 0.3);
-    land.eachUnder(0.45, (x, y, s) => {
+    if (!st.smooth) land.eachUnder(0.45, (x, y, s) => {
       const i = clamp(Math.round(x / t.cell), 1, t.nx - 1), D = Math.min(land.front[i], land.back[i]) * 0.45;
       if (land.paintCols.length && land.paintAt(x, y + 0.2, paint) > 0.4) return;
       const a = hash(s, 70), z = (hash(s, 71) - 0.35) * 2 * D, r = hash(s, 72) * 6.28;

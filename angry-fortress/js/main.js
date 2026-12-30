@@ -747,7 +747,7 @@ function onGameEvent(evt, data) {
   if (coach) coach.event(evt, data);
   switch (evt) {
     case 'roots':
-      if (!coach) setTimeout(() => { if (screen === 'battle') hint('뿌리가 끊어졌어요! 이제 땅을 파면 구름 아래로 떨어져요', 3.5); }, 900);
+      if (!coach) setTimeout(() => { if (screen === 'battle') hint(game.theme.world ? '이제 땅이 물러졌어요! 발밑을 파면 아래로 떨어져요' : '뿌리가 끊어졌어요! 이제 땅을 파면 구름 아래로 떨어져요', 3.5); }, 900);
       break;
     case 'turn': {
       const p = game.players[data.player];
@@ -849,7 +849,7 @@ function renderRoots() {
   const n = game.rootsHold, el = $('#roots');
   const off = !n || !$('#forecast').hidden || !!lastOpts.tutorial;
   if (el.hidden !== off) el.hidden = off;
-  if (n) put(el.querySelector('span'), 'text', n > 1 ? `뿌리가 버팀 · ${n}턴` : '뿌리가 버팀 · 마지막 턴');
+  if (n) put(el.querySelector('span'), 'text', `${game.theme.world ? '땅이 단단함' : '뿌리가 버팀'} · ${n > 1 ? n + '턴' : '마지막 턴'}`);
 }
 
 function windText(w) {

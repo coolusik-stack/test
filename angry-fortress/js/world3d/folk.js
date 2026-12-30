@@ -289,7 +289,8 @@ class Captain {
     this.z = p.z;
     this.turn = damp(this.turn || 0, p.moving && Math.abs(vz) > 0.1 ? -f * Math.atan2(vz, Math.max(0.9, Math.abs(v.x))) : 0, 9, dt);
     this.root.rotation.y = this.turn;
-    this.root.position.set(q.x, q.y - CART_R * sq, p.z);
+    this.ride = g.gadgets.ride(q.x);
+    this.root.position.set(q.x, q.y - CART_R * sq + this.ride, p.z);
     this.root.scale.set(k * (1 + sq * 0.5), 1 - sq, 1 + sq * 0.5);
     // lie along the slope it stands on
     const t = g.terrain, yl = t.surfaceY(q.x - 0.45, q.y + 0.6), yr = t.surfaceY(q.x + 0.45, q.y + 0.6);
@@ -416,7 +417,7 @@ class Captain {
   _sling(aiming, f, q, dt) {
     const g = this.folk.g, p = this.p, s = this.s;
     this.root.updateMatrixWorld(true);
-    const rest = { x: q.x + f * 0.78 * Math.cos(this.turn), y: q.y + 1.02, z: p.z - f * 0.78 * Math.sin(this.turn) };
+    const rest = { x: q.x + f * 0.78 * Math.cos(this.turn), y: q.y + 1.02 + this.ride, z: p.z - f * 0.78 * Math.sin(this.turn) };
     const tw = this.twang * Math.sin(g.time * 55) * 0.28;
     let x = rest.x + f * tw, y = rest.y, z = 0; // (z: off the captain's own line)
     if (aiming) {
@@ -586,7 +587,7 @@ class Cracks {
     const hot = this.st === 2;
     this.m.material = this.mats[hot ? 1 : 0];
     if (hot) this.m.material.opacity = 0.85 + 0.15 * Math.sin(g.time * 8);
-    this.m.position.set(q.x, q.y - CART_R + 0.06, p.z);
+    this.m.position.set(q.x, q.y - CART_R + 0.06 + g.gadgets.ride(q.x), p.z);
     this.m.rotation.z = lean;
     this.m.scale.setScalar(this.k * (hot ? 1 : 0.8));
     if (hot && Math.random() < dt * 5) g.fx.burst(q.x + (Math.random() - 0.5) * 2.4, q.y - CART_R + 0.1, 'dust', 1, { speed: 1, z: p.z + (Math.random() - 0.5) * 2 });

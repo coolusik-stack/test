@@ -10,6 +10,8 @@ import { planShot, planMove, dashNow } from './ai.js';
 import { Forest } from './obstacles.js';
 import { Haptics } from './haptics.js';
 import { ForestEvents } from './events.js';
+import { Laws, SPRING } from './laws.js';
+import { Gadgets } from './gadgets.js';
 import { Crew } from './crew.js';
 import { PAD_COST, POCKET, infoOf, spotsAt, hasSpot, padAt, padLaunch, drawSpots } from './spots.js';
 import { clamp, rng, lerp, dist } from './util.js';
@@ -18,7 +20,7 @@ import { RULES } from './rules.js';
 import { Daily } from './daily.js';
 import { cartPasses, nutPasses, shotLine, steer, PAD_HALF, SIDE_COST } from './side.js';
 import {
-  GRAV, VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
+  VMAX, WIND_ACC, MAX_PULL, CART_R, HEAD, HP_MAX, STAMINA, STAMINA_PER_M, MOVE_SPEED,
   MAT, AMMO, KERNEL, POUND_SPEED, HIVE_BLAST, SUPPLY, WIND_LEVELS, TEAM, HIT_K, HIT_CAP, FLOOD_TURN, FLOOD_STEP,
   CLIFF_STOP, THIN_GROUND, CRUMBLE, CLIMB_COST, KERNEL_FAN, KKANG_AT, kkangSpec, FIRM, DENT_THIN, HOLLOW, CHEER_ARMOUR, DUG } from './config.js';
 
@@ -26,7 +28,7 @@ const planck = window.planck;
 const BREAK_SFX = { wood: 'break_wood', stone: 'break_stone', leaf: 'rustle', hive: 'break_wood', mushroom: 'boing', crate: 'break_wood', log: 'break_wood', trunk: 'break_wood' };
 const HIT_SFX = { wood: 'hit_wood', stone: 'hit_stone', leaf: 'rustle', hive: 'hit_wood', mushroom: 'boing', crate: 'hit_wood', log: 'hit_wood', trunk: 'hit_wood' };
 const BREAK_FX = { wood: 'wood', stone: 'stone', leaf: 'leaf', hive: 'honey', mushroom: 'dust', crate: 'wood', log: 'wood', trunk: 'wood' };
-const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop', 'target']);
+const SENSORS = new Set(['canopy', 'web', 'dandelion', 'drop', 'target', 'balloon']);
 const SOFT = new Set(['leaf', 'wood', 'crate', 'hive']); // what a dashing pine nut goes through
 const PASSABLE = new Set(['block', 'stump', 'bumper', 'tree']); // on the middle line: missed from the side (side.js)
 const FUR = ['#d9642c', '#8a8580']; // captain fur colours for tufts that fly off on hits
@@ -61,7 +63,7 @@ export class Game {
     this.turn = 0;
     this.turnNo = 0;
     this.wind = 0;
-    this.windMax = WIND_LEVELS[opts.wind] ?? WIND_LEVELS.normal;
+    this.windMax = this.theme.still ? 0 : WIND_LEVELS[opts.wind] ?? WIND_LEVELS.normal; // (no wind on the moon)
     this.projectiles = [];
     this.blocks = [];
     this.killQueue = [];
@@ -110,15 +112,15 @@ export class Game {
 
   // ------------------------------------------------------------------ setup
   _build() {
-    WORLD.SEA = WORLD.SEA0;
-    this.seaTarget = WORLD.SEA0;
     const r = rng(this.seed);
-    this.world = new planck.World({ gravity: V(0, -GRAV) });
     // which home each player gets: the stage's say, else the draw (the seed, so two phones agree)
     this.flip = this.opts.flip ?? ((this.seed >>> 3) & 1) === 1;
     const land = buildLandscape(this.theme.layout, this.seed, this.flip, this.opts.starts);
     this.land = land;
-    this.terrain = new Terrain({ style: this.theme.ground, seed: this.seed, heights: land.heights, under: land.under, ops: land.ops, backs: land.backs, paints: land.paints, look: land.look });
+    this.laws = new Laws(land.laws); // what the air does here
+    WORLD.SEA = WORLD.SEA0 = this.seaTarget = land.sea;
+    this.world = new planck.World({ gravity: V(0, -this.laws.grav) });
+    this.terrain = new Terrain({ hard: land.hard, lifts: land.lifts, style: this.theme.ground, seed: this.seed, heights: land.heights, under: land.under, ops: land.ops, backs: land.backs, paints: land.paints, look: land.look });
     this.terrain.attach(this.world, planck);
     this.scene.setLand(land);
     this.pattern = makeDirtPattern(this.ctx, this.theme.ground, this.seed);
@@ -186,6 +188,7 @@ export class Game {
       const twist = TWISTS[(tw + p.id * 3) % TWISTS.length];
       const fort = { ...base, blocks: base.blocks.map((b, k) => (swaps[k] ? { ...b, m: twist } : b)) };
       const fixed = land.forts && land.forts[p.id];
+      if (land.forts === null) continue; // no room for one here
       const back = fixed ? fixed.back : p.body.getPosition().x + p.facing * 3.0;
       this._placeStructure(fort, back, p.facing);
     }
@@ -194,6 +197,7 @@ export class Game {
     this.forest.populate();
     this.forest.r = this.lrng;
     this.events = new ForestEvents(this);
+    this.gadgets = new Gadgets(this);
     this.baseBlockCount = this.nextBlockId;
 
     this._wireContacts();
@@ -256,11 +260,12 @@ export class Game {
       const pr = a.kind === 'proj' ? a : b.kind === 'proj' ? b : null;
       if (!pr) {
         // carts standing to the side miss what is on the middle line, and each other
-        for (const [c, o] of [[a, b], [b, a]]) if (c.kind === 'captain' && this._sideOf(c.ref, o)) { contact.setEnabled(false); break; }
+        for (const [c, o] of [[a, b], [b, a]]) if ((c.kind === 'hand') || (c.kind === 'captain' && this._sideOf(c.ref, o))) { contact.setEnabled(false); break; }
         return;
       }
       const other = pr === a ? b : a;
       const P = pr.ref;
+      if (P.skip && other.kind === 'terrain') { contact.setRestitution(SPRING); contact.setFriction(0); }
       if ((P.past && P.past.has(other.ref || other)) || (P.boring && other.kind === 'terrain')) contact.setEnabled(false);
       else if (other.kind === 'captain' && other.ref === P.owner && P.t < 0.45) contact.setEnabled(false);
     });
@@ -292,11 +297,27 @@ export class Game {
         if (SENSORS.has(o.kind)) {
           if (o.kind === 'target') { if (P.kind !== 'fallnut') this.daily.pop(o.ref); }
           else if (o.kind === 'drop') this.events.onDropHit(P);
+          else if (o.kind === 'balloon') this.gadgets.hit(P, o.ref);
           else this.forest.onSensor(P, o);
           continue;
         }
         if (o.kind === 'captain' && o.ref === P.owner && P.t < 0.45) continue;
         if (PASSABLE.has(o.kind) && nutPasses(P.z, o.kind)) { (P.past ||= new Set()).add(o.ref || o); continue; } // flies by in front of it (or behind)
+        // jelly ground: off it goes again, a couple of times
+        if (this.laws.bounce && o.kind === 'terrain' && !P.firstHit && !P.bolt && !P.pound) {
+          if (P.hops && P.t - P.hopT < 0.12) continue; // (the same landing, on the next bit of ground)
+          if ((P.hops || 0) < this.laws.bounce) {
+            P.hopT = P.t;
+            P.hops = (P.hops || 0) + 1;
+            P.skip = true;
+            P.squash = 0.3;
+            const q = P.body.getPosition();
+            this._sfx('boing', { vol: 0.9, pitch: 0.8 + 0.2 * P.hops });
+            this.fx.burst(q.x, q.y - P.spec.r, 'dust', 6, { speed: 3, color: this.theme.ground.grassLight, z: P.z });
+            continue;
+          }
+          P.skip = false;
+        }
         // a pine nut at full dash goes through planks and leaves, and through a thin bank of earth
         if (P.bolt && !P.firstHit) {
           if (o.kind === 'block' && SOFT.has(o.ref.mat)) {
@@ -330,7 +351,11 @@ export class Game {
           }
         }
         if (speed > 3) {
-          if (o.kind === 'terrain') this._sfx(speed > 9 ? 'thud' : 'bounce', { vol: clamp(speed / 18, 0.25, 1) });
+          if (o.kind === 'hand' || (o.kind === 'terrain' && this.terrain.hard && this.terrain.hardAt(P.body.getPosition().x + vel.x / speed * 0.6, P.body.getPosition().y + vel.y / speed * 0.6))) {
+            this._sfx('kkang', { vol: clamp(speed / 30, 0.2, 0.6), pitch: 1.2 });
+            const q = P.body.getPosition();
+            this.fx.burst(q.x, q.y, 'spark', 8, { speed: 6, z: P.z });
+          } else if (o.kind === 'terrain') this._sfx(speed > 9 ? 'thud' : 'bounce', { vol: clamp(speed / 18, 0.25, 1) });
           else if (o.kind === 'bumper') {
             o.ref.flash = 1;
             this._sfx('boing', { vol: clamp(speed / 12, 0.4, 1), pitch: 0.8 });
@@ -613,7 +638,7 @@ export class Game {
     const { r, dmg, crater, push } = spec;
     if (crater) {
       const weak = this._weakFooting(x, y, Math.max(r, crater) + 1.2);
-      this.terrain.carve(x, y, crater * this._firm(x));
+      this.terrain.carve(x, y, crater * this._firm(x) * this.land.soft);
       this._crumble(weak);
       // the walnut is the digger: a crust it leaves this hollow falls in at once
       if ((kind === 'drill' || kind === 'pound') && this._firm(x) === 1) this._crumble(this._weakFooting(x, y, Math.max(r, crater) + 2.5, HOLLOW));
@@ -673,6 +698,7 @@ export class Game {
       }
     }
     if (this.daily) this.daily.blast(x, y, r);
+    this.gadgets.blast(x, y, r, owner);
     this.forest.onExplosion(x, y, r, dmg, owner);
     // blocks
     for (const B of this.blocks) {
@@ -743,7 +769,7 @@ export class Game {
   _drill(P) {
     if (P.dead || P.drilling) return;
     const pos = P.body.getPosition(), firm = this._firm(pos.x);
-    const depth = P.spec.drill.depth * firm, r = P.spec.drill.r * firm;
+    const depth = P.spec.drill.depth * firm, r = P.spec.drill.r * firm * this.land.soft;
     const x = pos.x, y0 = pos.y + P.spec.r * 0.5;
     const list = [];
     for (let d = 0; d <= depth + 0.01; d += 0.45) list.push([x, y0 - d, r]);
@@ -980,7 +1006,9 @@ export class Game {
     if (this.rule && this.rule.wind) this.wind = this.rule.wind(this, this.turnNo);
     if (this.daily) this.wind = this.daily.wind ??= this.wind; // one wind for the whole range
     this.event = this.events.kindFor(this.turnNo);
-    const eventFirst = this.events.onTurnStart(this.turnNo); // gust, wet carts, the drop; true = the boar runs now
+    this.laws.turn(this.turnNo);
+    const moving = this.gadgets.turn(this.turnNo); // islands going up and down, a clock's hands
+    const eventFirst = this.events.onTurnStart(this.turnNo) || moving; // gust, wet carts, the drop; true = the boar runs now
     if (!this.daily) this._spotReward(p);
     if (this.rule && this.rule.turn) this.rule.turn(this, p);
     for (const q of this.players) this._kkangReady(q);
@@ -994,9 +1022,10 @@ export class Game {
     this.aiMoveGen = this.aiMove = null;
     this.turnTimer = this.opts.timer || 0;
     let flood = null;
-    if (this.turnNo > FLOOD_TURN) {
-      this.seaTarget += FLOOD_STEP;
-      flood = this.turnNo === FLOOD_TURN + 1 ? '구름이 차오릅니다!' : null;
+    const F = this.land.flood || { from: FLOOD_TURN, step: FLOOD_STEP };
+    if (this.turnNo > F.from && !this.daily) {
+      this.seaTarget += F.step;
+      flood = this.turnNo === F.from + 1 ? F.text || `${this.theme.abyss.word || '구름'}이 차오릅니다!` : null;
     }
     this.lastTickSec = -1;
     const pos = p.body.getPosition();
@@ -1201,7 +1230,7 @@ export class Game {
     return {
       q: this.snapSeq + 1, n: this.turnNo, tu: this.turn, w: this.wind,
       sea: [q4(WORLD.SEA), q4(this.seaTarget)], nb: this.nextBlockId,
-      p: P, b: B, s: S, f: this.forest.state(), ev: this.events.state(), o,
+      p: P, b: B, s: S, f: this.forest.state(), ev: this.events.state(), g: this.gadgets.state(), o,
     };
   }
 
@@ -1224,7 +1253,8 @@ export class Game {
     }
     this.opMark = this.terrain.opLog.length;
 
-    this.world = new planck.World({ gravity: V(0, -GRAV) });
+    this.laws.turn(s.n);
+    this.world = new planck.World({ gravity: V(0, -this.laws.grav) });
     this.terrain.attach(this.world, planck);
     this._wireContacts();
     s.p.forEach((e, i) => {
@@ -1266,6 +1296,8 @@ export class Game {
     this.nextBlockId = Math.max(this.nextBlockId, s.nb);
     this.forest.load(s.f, new Map(this.blocks.map((b) => [b.id, b])));
     if (this.events) this.events.load(s.ev);
+    this.turnNo = s.n;
+    if (this.gadgets) this.gadgets.load(s.g);
     if (this.daily) this.daily.bodies();
     // nothing transient survives a hand-over
     this.line = null;
@@ -1585,6 +1617,7 @@ export class Game {
     this._updateActors(dt, realDt);
     this.crew.update(realDt);
     this.forest.update(dt);
+    this.gadgets.update(realDt);
     for (const m of this.emotes) m.t += realDt;
     if (this.emotes.length) this.emotes = this.emotes.filter((m) => m.t < 2.4);
     if (this.online) this._netOut(realDt);
@@ -1602,12 +1635,14 @@ export class Game {
       P.t += dt;
       if (P.caught > 0) { this.forest.holdCaught(P, dt); continue; }
       if (!P.firstHit && P.kind !== 'fallnut' && this.line) P.z = this.line(P.body.getPosition().x);
-      if (!P.firstHit && this.wind && !P.bolt) {
-        const m = P.body.getMass();
-        P.body.applyForceToCenter(V(this.wind * WIND_ACC * m, 0), true);
+      if (!P.firstHit && !P.bolt) {
+        const m = P.body.getMass(), L = this.laws;
+        if (this.wind) P.body.applyForceToCenter(V(this.wind * WIND_ACC * m, 0), true);
+        if (!L.plain) { const q = P.body.getPosition(), v = P.body.getLinearVelocity(); L.push(q.x, q.y, v.x, v.y); P.body.applyForceToCenter(V(L.ax * m, L.ay * m), true); }
       }
     }
     this.world.step(dt, 8, 3);
+    if (this.laws.doors.length) this._doors(dt);
     // process deferred actions
     if (this.afterStep.length) {
       const jobs = this.afterStep.splice(0);
@@ -1625,7 +1660,7 @@ export class Game {
         const weak = this._weakFooting(d.x, d.y, d.r + 1.0);
         // ground that is already thin gives way more to a plain nut: finishing a hole is anybody's job
         const t = this.terrain.thicknessBelow(d.x, d.y + 0.9, 1.2), thin = t > 0 && t < THIN_GROUND ? DENT_THIN : 1;
-        this.terrain.carve(d.x, d.y, d.r * thin * this._firm(d.x));
+        this.terrain.carve(d.x, d.y, d.r * thin * this._firm(d.x) * this.land.soft);
         this._crumble(weak);
         this._hap('dent');
         this.fx.burst(d.x, d.y, 'dirt', 8, { speed: 5, color: this.theme.ground.dirtDark });
@@ -1670,10 +1705,32 @@ export class Game {
     if (warmup) return;
     this._tickProjectiles(dt);
     this.events.tick(dt);
+    this.gadgets.tick();
     this.shotTick++;
     this.simT += dt;
     if (WORLD.SEA < this.seaTarget) WORLD.SEA = Math.min(this.seaTarget, WORLD.SEA + dt * 0.4);
     this.forest.tick();
+  }
+
+  // A nut in a mirror's frame comes out of the other one, as fast as it went in.
+  _doors(dt) {
+    for (const P of this.projectiles) {
+      if (P.dead || P.firstHit) continue;
+      P.gone = (P.gone || 0) - dt;
+      if (P.gone > 0) continue;
+      const q = P.body.getPosition(), d = this.laws.through(q.x, q.y);
+      if (!d) continue;
+      P.gone = 0.35;
+      P.body.setPosition(V(q.x + d[0], q.y + d[1]));
+      P.z = 0;
+      for (const [x, y] of [d[2], d[3]]) {
+        this.fx.add({ x, y, vx: 0, vy: 0, type: 'ring', life: 0.4, size: 0.6, grow: 8, color: 'rgba(200,240,255,0.95)', g: 0, drag: 0 });
+        this.fx.burst(x, y, 'star', 7, { speed: 5 });
+      }
+      if (P === this.lead) this.warped = this.time;
+      this._sfx('whoosh', { vol: 0.8, pitch: 1.5 });
+      this._sfx('ability', { vol: 0.5, pitch: 1.4 });
+    }
   }
 
   // Driving the cart (only the phone whose turn it is ever does this).
@@ -1761,7 +1818,7 @@ export class Game {
   // Boing: a mushroom pad throws the cart across to the next island.
   _padJump(p, pad) {
     const pos = p.body.getPosition();
-    const v = padLaunch(pad, pos.x, pos.y);
+    const v = padLaunch(pad, pos.x, pos.y, this.laws.grav);
     p.stamina -= PAD_COST;
     p.body.setLinearDamping(0);
     p.body.setLinearVelocity(V(v.vx, v.vy));
@@ -1865,7 +1922,7 @@ export class Game {
       }
       case 'event': {
         // the boar is charging across; everyone waits and watches
-        if (!this.events.boar) this.setState(p.isAI ? 'ai-think' : p.remote ? 'remote' : 'aim');
+        if (!this.events.boar && !this.gadgets.busy && this.stateT > 0.3) this.setState(p.isAI ? 'ai-think' : p.remote ? 'remote' : 'aim');
         break;
       }
       case 'aim': {
@@ -2006,6 +2063,7 @@ export class Game {
           if (dug) this.stateT = Math.min(this.stateT, 0.2); // a moment to read it
         }
         if (this.projectiles.length) this.setState('flight');
+        else if (this.gadgets.busy) this.stateT = Math.min(this.stateT, 0.5); // an island is still coming down
         else if ((this.calmT > 0.45 && this.stateT > 0.6) || this.stateT > 4.5) {
           this.calmT = 0;
           this.endTurn();
@@ -2308,6 +2366,7 @@ export class Game {
     this.scene.drawAbyss(ctx, view, this.time, false);
     this.scene.drawBackTrees(ctx, view, this.time);
     this.forest.drawBehind(ctx);
+    this.gadgets.drawBack(ctx);
     this.terrain.draw(ctx, this.theme.ground, this.pattern, view);
     for (const p of this.players) this._drawCracks(ctx, p);
     this.scene.drawFalls(ctx, view, this.time, this.terrain);
@@ -2339,6 +2398,7 @@ export class Game {
     }
 
     this.events.drawWorld(ctx, this.time, this._frameDt || 0.016);
+    this.gadgets.drawFront(ctx);
     if (this.daily) this._drawTargets(ctx);
     if (this.rootsHold > 0) this._drawRoots(ctx);
     for (const x of this.rs.holes || []) { const y = this.terrain.surfaceY(x); if (y > 0) { ctx.fillStyle = this.theme.ground.dirtDark; ctx.beginPath(); ctx.ellipse(x, -y, 1.25, 0.42, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1d0f08'; ctx.beginPath(); ctx.ellipse(x, -y - 0.3, 0.7, 0.16, 0, 0, TAU); ctx.fill(); } }
@@ -2557,10 +2617,13 @@ export class Game {
     if (this.opts.guide === false || !a || a.ai || a.power <= 0.1) return null;
     const rest = this.restPos(p), v = a.power * VMAX;
     const vx = Math.cos(a.angle) * v;
-    let vy = Math.sin(a.angle) * v, x = rest.x, y = rest.y;
+    const vy = Math.sin(a.angle) * v;
+    let x = rest.x, y = rest.y;
     const far = hasSpot(this.land, this._feet(p), 'high', 'crown');
     const steps = far ? 68 : 34, h = 1 / 60, pts = [];
-    const solids = this.forest.solidBodies();
+    const solids = [...this.forest.solidBodies(), ...this.gadgets.solids()];
+    const q = { x, y, vx, vy };
+    let hops = this.laws.bounce;
     const near = this.blocks.filter((B) => {
       const bp = B.body.getPosition();
       return Math.abs(bp.x - rest.x) < 16 && Math.abs(bp.y - rest.y) < 12;
@@ -2589,9 +2652,9 @@ export class Game {
       return false;
     };
     for (let i = 0; i < 60 * (far ? 2.1 : 1.05) && pts.length < steps; i++) {
-      vy -= GRAV * h;
-      x += vx * h;
-      y += vy * h;
+      this.laws.step(q, h);
+      x = q.x; y = q.y;
+      if (hops > 0 && this.terrain.sample(x, y) < 0.36) { hops--; this.laws.rebound(q, this.terrain); q.x += q.vx * h; q.y += q.vy * h; pts.push([x, y, depth(x)]); continue; }
       if (this.terrain.solid(x, y) || (i % 2 === 0 && hitsBlock(x, y))) return { pts, hit: [x, y, depth(x)], max: steps };
       if (i % 3 === 0) pts.push([x, y, depth(x)]);
     }
