@@ -57,7 +57,7 @@ function leave3d() {
   settings.view = '2d';
   storage.set('af.settings', settings);
   game.detach3D();
-  hint('이 휴대폰에선 2D가 더 부드러워요. 전투 준비에서 언제든 바꿀 수 있어요', 5);
+  hint('이 휴대폰에선 2D가 더 부드러워요. 설정에서 언제든 바꿀 수 있어요', 5);
 }
 function go3d(g) {
   if (!want3d()) return;
