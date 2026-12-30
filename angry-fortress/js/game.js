@@ -2401,7 +2401,7 @@ export class Game {
     this.events.drawWorld(ctx, this.time, this._frameDt || 0.016);
     this.gadgets.drawFront(ctx);
     if (this.daily) this._drawTargets(ctx);
-    if (this.rootsHold > 0) this._drawRoots(ctx);
+    if (this.rootsHold > 0 && !this.theme.world) this._drawRoots(ctx);
     for (const x of this.rs.holes || []) { const y = this.terrain.surfaceY(x); if (y > 0) { ctx.fillStyle = this.theme.ground.dirtDark; ctx.beginPath(); ctx.ellipse(x, -y, 1.25, 0.42, 0, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#1d0f08'; ctx.beginPath(); ctx.ellipse(x, -y - 0.3, 0.7, 0.16, 0, 0, TAU); ctx.fill(); } }
 
     // spots (strips, signs, pads), then captains and their 깡단
