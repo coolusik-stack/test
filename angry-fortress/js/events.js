@@ -219,7 +219,7 @@ export class ForestEvents {
         if (ground < WORLD.SEA + 0.2) {
           // nothing under it: lost to the clouds
           g._cloudPoof(d.x, 0.8);
-          g.fx.text(d.x, WORLD.SEA + 2, '보급이 구름 아래로 떨어졌어요', '#fff', 0.8, { life: 1.6 });
+          g.fx.text(d.x, WORLD.SEA + 2, '보급이 떨어져 버렸어요', '#fff', 0.8, { life: 1.6 });
           this._removeDrop();
           return;
         }

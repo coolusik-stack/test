@@ -26,6 +26,7 @@ export default {
           let i = 0;
           for (; i < 600 && !(g.state === 'ai-think' && g.turn === 0); i++) g.update(1 / 60);
           g.turnNo = 7; // past the opening, when the home trees' roots hold the ground and the CPU doesn't dig
+          g.laws.turn(7);
           g.aiMoved = true; // shoot from where it stands
           const hp0 = q.hp, at = q.body.getPosition(), ground = () => [-0.6, 0, 0.6].reduce((n, d) => n + g.terrain.thicknessBelow(at.x + d, at.y - 0.7, 0.5), 0), g0 = ground();
           for (; i < 60 * 30 && g.turn === 0; i++) g.update(1 / 60);

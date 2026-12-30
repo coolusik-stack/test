@@ -14,12 +14,12 @@
 //   용궁 앞바다      under water: slow nuts, and two currents that run opposite ways
 //   꼬마 별          a little planet in the middle bends every shot
 //   시소 놀이공원    one island goes up as the other comes down
-//   벌집 성          a castle of honeycomb: hit by hit you fall a floor
+//   벌집 성          a castle of honeycomb: hit by hit you fall a floor, toward rising honey
 //   열기구 나루      islands hanging from balloons: pop all three and it falls
 //
 // The format is maps.js's, with a few more fields: laws, hard, lifts, gadgets, sea (the height of
-// what lies below), flood { from, step, text }, soft (how much more a hole takes), events (the
-// weather it can have), drop (false: no supply basket), props (what stands about, looks only).
+// what lies below), flood { from, step, text }, soft (how much more a hole takes), tough (how much of a hit a
+// captain feels: less where the ground is the real target), events (the weather it can have), drop (false: no supply basket), props (what stands about, looks only).
 import { crag, ledge, arc, box, disc, hex } from './mapkit.js';
 
 const land = (under = 0) => [{ a: 0, b: 72, under: [[0, under], [72, under]], calm: [0, 72] }];
@@ -35,7 +35,7 @@ export const WORLD_MAPS = {
     forts: [home(10.6, 1), home(62.2, -1)],
     ops: [...ledge(29.5, 19.6, 6.4, { deep: 2.8 }), ...ledge(43.4, 23, 5, { deep: 2.4 }), disc(25, 10.2, 1.7, 'sub'), disc(47.4, 11.2, 1.5, 'sub'), disc(36, 6.8, 1.4, 'sub'), disc(20, 15.6, 1.6, 'sub')],
     spots: [],
-    laws: { grav: 5 },
+    laws: { grav: 6 },
     events: ['acornrain'],
     props: [{ kind: 'mortar', x: 33 }, { kind: 'flag', x: 40.6 }, { kind: 'lander', x: 5.2, z: -3 }, { kind: 'moonrock', x: 16 }, { kind: 'moonrock', x: 57 }, { kind: 'rover', x: 66.4, z: -3 }],
   }),
@@ -49,7 +49,8 @@ export const WORLD_MAPS = {
     ops: [disc(24.5, 9.4, 1.3, 'sub'), disc(47.8, 10.2, 1.5, 'sub')],
     spots: [],
     sea: 3,
-    flood: { from: 5, step: 0.9, text: '용암이 차오른다! 위로 올라가요!' },
+    tough: 0.75,
+    flood: { from: 2, step: 0.9, text: '용암이 차오른다! 위로 올라가요!' },
     events: ['acornrain'],
     props: [{ kind: 'vent', x: 36 }, { kind: 'spike', x: 16.4 }, { kind: 'spike', x: 55.6 }, { kind: 'spike', x: 24 }, { kind: 'spike', x: 48, z: -3.4 }],
   }),
@@ -83,7 +84,8 @@ export const WORLD_MAPS = {
     paints: [{ kind: 'plank', box: [0, 0, 36, 16] }, { kind: 'plank2', box: [36, 0, 72, 17] }],
     spots: [],
     sea: 4,
-    lifts: [{ box: [2, 0, 34, 20], team: 0, sink: 0.05 }, { box: [38, 0, 70, 21], team: 1, sink: 0.05 }],
+    tough: 0.6,
+    lifts: [{ box: [2, 0, 34, 20], team: 0, sink: 0.066 }, { box: [38, 0, 70, 21], team: 1, sink: 0.082 }],
     events: ['gust', 'rain'],
     props: [{ kind: 'mast', x: 12.4, z: -2.2, team: 0 }, { kind: 'mast', x: 22.6, z: -2.2, s: 0.86, team: 0 }, { kind: 'mast', x: 50, z: -2.2, s: 0.9, team: 1 }, { kind: 'mast', x: 60, z: -2.2, team: 1 }, { kind: 'wheel', x: 8.4, z: -1 }, { kind: 'wheel', x: 63.8, z: -1 }, { kind: 'cannon', x: 19.4, z: 2.3 }, { kind: 'cannon', x: 24.4, z: 2.3 }, { kind: 'cannon', x: 48.4, z: 2.3 }, { kind: 'cannon', x: 52.4, z: 2.3 }, { kind: 'barrel', x: 26.4, z: -2 }, { kind: 'barrel', x: 45.4, z: -2 }],
   }),
@@ -163,7 +165,9 @@ export const WORLD_MAPS = {
     islands: [],
     bases: [11.4, 60.6],
     forts: null,
-    ops: [disc(11, 9.4, 8.4), disc(61, 11.2, 8.4), disc(36, 19, 4.6), disc(26.4, 8, 1.9), disc(46.4, 9.6, 2.3)],
+    ops: [disc(11, 9.4, 8.4), disc(61, 11.2, 8.4), // (their tops are flattened, with a rim that catches a cart)
+      box(11, 16.6, 6.2, 1.2), disc(5.2, 17.5, 0.95), disc(16.8, 17.5, 0.95), box(61, 18.4, 6.2, 1.2), disc(55.2, 19.3, 0.95), disc(66.8, 19.3, 0.95),
+      disc(36, 19, 4.6), disc(26.4, 8, 1.9), disc(46.4, 9.6, 2.3)],
     rounds: [{ kind: 'ball', x: 36, y: 19, r: 4.75, z: 4.3 }, { kind: 'ball', x: 11, y: 9.4, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 61, y: 11.2, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 26.4, y: 8, r: 2, z: 1.9 }, { kind: 'ball', x: 46.4, y: 9.6, r: 2.4, z: 2.3 }],
     paints: [{ kind: 'pinkstar', x: 36, y: 19, rx: 5, ry: 5 }, { kind: 'mint', x: 61, y: 11.2, rx: 8.8, ry: 8.8 }, { kind: 'moonlet', x: 26.4, y: 8, rx: 2.3, ry: 2.3 }, { kind: 'moonlet', x: 46.4, y: 9.6, rx: 2.7, ry: 2.7 }],
     spots: [],
@@ -191,21 +195,23 @@ export const WORLD_MAPS = {
   }),
 
   comb: () => {
-    const top = [[4.6, 16.4], [16, 16.4], [22, 15], [29, 13.4], [43, 13.4], [49, 16], [55, 18.8], [67.4, 18.8]];
-    const at = (x) => { for (let i = 1; i < top.length; i++) if (x <= top[i][0]) { const [a, b] = top[i - 1], [c, d] = top[i], u = Math.max(0, (x - a) / (c - a)); return b + ((d - b) * (1 - Math.cos(u * Math.PI))) / 2; } return 18.8; };
+    const top = [[4.6, 14.2], [17.4, 14.2], [22, 13], [28, 10.7], [42, 10.7], [48, 13.4], [54.4, 17.7], [67.4, 17.7]];
+    const at = (x) => { for (let i = 1; i < top.length; i++) if (x <= top[i][0]) { const [a, b] = top[i - 1], [c, d] = top[i], u = Math.max(0, (x - a) / (c - a)); return b + ((d - b) * (1 - Math.cos(u * Math.PI))) / 2; } return 17.7; };
     const cells = [];
     for (let j = 0; j < 6; j++) for (let i = 0; i < 16; i++) {
       const x = 7.2 + i * 4.1 + (j % 2) * 2.05, y = 3.4 + j * 3.52;
       if (x > 5.8 && x < 66.2 && y + 1.87 < Math.min(at(x - 1.4), at(x + 1.4)) - 1.2) cells.push(hex(x, y, 1.62));
     }
     return {
-      top, flat: [[4.6, 17], [55, 67.4]],
+      top, flat: [[4.6, 17.4], [28, 42], [54.4, 67.4]],
       islands: [{ a: 4.7, b: 67.3, calm: [0, 72], under: [[4.7, 3.4], [6, 1.9], [36, 1.7], [66, 1.9], [67.3, 3.4]] }],
-      bases: [13.35, 60.5],
-      forts: [{ back: 5.2, facing: 1 }, { back: 66.8, facing: -1 }],
-      ops: cells,
+      bases: [11.3, 62.55],
+      forts: [{ back: 5, facing: 1 }, { back: 67, facing: -1 }],
+      ops: [...cells, disc(5.6, 14.6, 0.9), disc(66.4, 18.1, 0.9)],
       spots: [],
       events: ['gust', 'acornrain'],
+      tough: 0.7,
+      flood: { from: 8, step: 1, text: '꿀이 차오른다! 떨어지면 큰일!' },
       props: [{ kind: 'honeypot', x: 33, z: -2.4 }, { kind: 'honeypot', x: 39, z: 2.2 }, { kind: 'bee', x: 26, y: 20 }, { kind: 'bee', x: 44, y: 23 }, { kind: 'bee', x: 35, y: 27 }, { kind: 'drip', x: 20 }, { kind: 'drip', x: 52 }],
     };
   },
@@ -223,6 +229,7 @@ export const WORLD_MAPS = {
     ops: [...crag(36, 4.4, 1.2)],
     paints: [{ kind: 'plank', box: [3, 11, 21.6, 15.4] }, { kind: 'plank2', box: [50.4, 13, 69, 17.4] }],
     spots: [],
+    tough: 0.6,
     lifts: [{ box: [2, 9, 23, 24], team: 0 }, { box: [49, 11, 70, 26], team: 1 }],
     gadgets: {
       balloons: [
@@ -256,8 +263,8 @@ export const WORLD_THEMES = {
     eventInfo: { acornrain: { name: '별똥별 비', desc: '쏠 때마다 별똥별이 쏟아져요' } }, rain: 'star',
     ground: { shape: 'hill', dirt: '#8e92a4', dirtLight: '#a8acbc', dirtDark: '#5c6078', grass: '#c2c6d4', grassDark: '#9296ac', grassLight: '#eef0f8', pebble: '#d8dae6', rockTones: ['#8a8ea2', '#777b92', '#9ea2b4'] },
   }),
-  volcano: world('volcano', '불꽃 화산', '여섯 번째 차례부터 용암이 차올라요. 위로, 위로!', {
-    law: { icon: '🌋', name: '차오르는 용암', text: '6번째 차례부터 용암이 올라와요. 높은 데로!' },
+  volcano: world('volcano', '불꽃 화산', '세 번째 차례부터 용암이 차올라요. 위로, 위로!', {
+    law: { icon: '🌋', name: '차오르는 용암', text: '3번째 차례부터 용암이 올라와요. 높은 데로!' },
     season: 'autumn', tint: 'evening', sky: ['#2a1420', '#7c2a24', '#f08a3c'], far: '#5a2a2c', mid: ['#4a2226', '#8a3c30'], near: ['#6a3030', '#3a1c20'], ambient: 'ember', leaf: ['rgba(255,160,60,0.9)', 'rgba(255,90,40,0.9)'],
     abyss: { kind: 'lava', word: '용암', cloud: '#ffb04a', shade: '#e8501c', deep: '#7a1808', water: 'rgba(255,170,80,0.8)' }, isles: false,
     day: { sun: '#ffd0a4', k: 4.4, sky: '#e8907c', ground: '#ff7a3a', h: 2.7, up: 0.95 }, homes: 'hut',
@@ -323,7 +330,7 @@ export const WORLD_THEMES = {
   comb: world('comb', '벌집 성', '발밑이 온통 빈 방! 맞을 때마다 한 층씩 떨어져요', {
     law: { icon: '🐝', name: '빈 방 가득한 성', text: '얇은 벽이라 맞으면 아래층으로 떨어져요' },
     season: 'summer', tint: 'evening', sky: ['#f0a83c', '#ffd47c', '#fff4cc'], far: '#e4b45c', mid: ['#d09838', '#f8d884'], near: ['#d8a84c', '#a87828'],
-    abyss: { cloud: '#fff4d0', shade: '#ffd884', deep: '#d89838', water: 'rgba(255,220,120,0.85)' }, homes: 'none',
+    abyss: { kind: 'honey', word: '꿀', cloud: '#ffe49a', shade: '#f0b040', deep: '#b87418', water: 'rgba(255,220,120,0.85)' }, homes: 'none',
     ground: { shape: 'wall', smooth: 0.35, gloss: 0.5, dirt: '#eeb040', dirtLight: '#ffcc64', dirtDark: '#b87820', grass: '#ffdc7c', grassDark: '#e8a838', grassLight: '#fff4c0', pebble: '#fff0b8', rockTones: ['#f0b040', '#dc9830', '#ffc85c'], rock: 'wax', under: 'soft', outline: '#8a5414', decor: ['flower'], flowers: ['#ffffff', '#ff9a5c'] },
   }),
   balloons: world('balloons', '열기구 나루', '섬이 풍선 세 개에 매달려 있어요. 셋 다 터뜨리면 추락!', {

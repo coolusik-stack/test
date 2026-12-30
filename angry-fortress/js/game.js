@@ -480,6 +480,7 @@ export class Game {
 
   _hurt(p, dmg, attacker) {
     if (p.dead || dmg <= 0) return;
+    dmg *= this.land.tough; // (where the ground is the real target, captains take less)
     if (this.rule && this.rule.hurt) dmg = this.rule.hurt(this, p, dmg);
     if (this.opts.cheer >= 2 && p.id === 0) dmg *= CHEER_ARMOUR; // the 깡단 cheering you on (campaign.js)
     if (this.daily && p.id === 1) this.daily.hurt(Math.min(dmg, p.hp));
@@ -580,7 +581,7 @@ export class Game {
       this._sfx('poof', { vol: 1 });
       this.fx.burst(pos.x, WORLD.SEA + 0.4, 'cloud', 16, { speed: 5, color: this.theme.abyss.cloud, jitter: 1 });
       this.fx.burst(pos.x, WORLD.SEA + 0.6, 'fur', 10, { color: FUR[p.team], speed: 5 });
-      this.fx.text(pos.x, WORLD.SEA + 3.2, '추락!', '#ffe45c', 1.6, { life: 2 });
+      this.fx.text(pos.x, WORLD.SEA + 3.2, { lava: '앗 뜨거!', sea: '풍덩!', choco: '풍덩!', honey: '끈적!', space: '슈웅~!' }[this.theme.abyss.kind] || '추락!', '#ffe45c', 1.6, { life: 2 });
       this.fx.shake(0.35);
       if (this.damageOn) this.emit('fall', { player: p.id, by: this.players[this.turn] === p ? null : this.turn });
     } else {

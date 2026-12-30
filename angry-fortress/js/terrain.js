@@ -1109,7 +1109,7 @@ export function buildLandscape(layout, seed, flip = false, pick = null) {
     features: { ...(def.features || {}), fixed: true }, spots: def.spots, forts: def.forts,
     fixed: layout.fixed, backs: def.backs || [], paints: def.paints || [], flip,
     laws: def.laws || {}, hard: def.hard || [], lifts: def.lifts || [], gadgets: def.gadgets || {}, rounds: def.rounds || [], props: def.props || [],
-    sea: def.sea ?? 1, flood: def.flood || null, soft: def.soft || 1, events: def.events || null, drop: def.drop ?? true,
+    sea: def.sea ?? 1, flood: def.flood || null, soft: def.soft || 1, tough: def.tough || 1, events: def.events || null, drop: def.drop ?? true,
   };
 }
 

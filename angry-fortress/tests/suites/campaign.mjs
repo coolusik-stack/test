@@ -26,17 +26,19 @@ export default {
     t.check(tiles[0].open && !tiles[1].open, 'only the first stage should be open at the start');
     const themes = await game(async () => (await import('./js/campaign.js')).STAGES.map((s) => s.theme));
     t.check(new Set(themes).size === 24, `every stage should have its own map: ${themes.join()}`);
-    // every season has its two 층층 maps in the middle, and the boss is still last
+    // every season visits other worlds between its own maps, has its 층층 map fourth, and the boss is
+    // still last
     const shape = await game(async () => {
       const Camp = await import('./js/campaign.js');
       const { MAPS } = await import('./js/maps.js');
       const { THEMES } = await import('./js/levels.js');
-      return Camp.STAGES.map((s) => ({ season: s.season, n: Camp.stageNumber(s), floored: !!MAPS[THEMES[s.theme].layout.fixed]().starts, boss: !!s.boss }));
+      return Camp.STAGES.map((s) => ({ season: s.season, n: Camp.stageNumber(s), floored: !!MAPS[THEMES[s.theme].layout.fixed]().starts, world: !!THEMES[s.theme].world, boss: !!s.boss }));
     });
     for (const season of ['spring', 'summer', 'autumn', 'winter']) {
       const row = shape.filter((s) => s.season === season);
       t.check(row.map((s) => s.n).join() === '1,2,3,4,5,6', `${season}: stage numbers ${row.map((s) => s.n).join()}`);
-      t.check(row.map((s) => (s.floored ? 'F' : '.')).join('') === '...FF.', `${season}: the 층층 stages should be 4 and 5 (${row.map((s) => (s.floored ? 'F' : '.')).join('')})`);
+      t.check(row[3].floored, `${season}: the fourth stage should be a 층층 map`);
+      t.check(row.filter((s) => s.world).length === 3, `${season}: three of six stages should be other worlds, saw ${row.filter((s) => s.world).length}`);
     }
     t.check(shape[shape.length - 1].boss, 'the boss should still be the last stage');
     await t.shot(page, 'map');

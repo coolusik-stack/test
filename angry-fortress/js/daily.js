@@ -6,7 +6,7 @@ import { rng, storage, clamp } from './util.js';
 import { THEME_ORDER } from './levels.js';
 
 const V = (x, y) => window.planck.Vec2(x, y);
-const BAD = ['shrooms', 'tiers', 'decks', 'cliffs', 'well', 'pavilion', 'crevasse', 'paddy', 'pillars', 'icecave']; // storeys and gaps hide the targets
+const BAD = ['shrooms', 'tiers', 'decks', 'cliffs', 'well', 'pavilion', 'crevasse', 'paddy', 'pillars', 'icecave', 'mirror', 'balloons', 'comb', 'clock']; // storeys, walls and gaps hide the targets
 const MAPS = THEME_ORDER.filter((t) => !BAD.includes(t));
 export const SHOTS = 5;
 export const NEED = [300, 700, 1100]; // points for one, two and three stars

@@ -365,6 +365,7 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 .map-season[data-season="summer"] { background: #c9f2a8; }
 .map-season[data-season="autumn"] { background: #ffd09a; }
 .map-season[data-season="winter"] { background: #d4ecff; }
+.map-season[data-season="world"] { background: #d9ccff; }
 .map.on { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--yellow), 0 6px 0 var(--ink); }
 .map.on::after {
   content: '';
@@ -1360,6 +1361,10 @@ svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
 }
 .forecast.roots { background: rgba(255, 246, 224, 0.94); padding-left: 6px; }
 .forecast.roots svg { width: 18px; height: 18px; }
+/* another world's own law, always in sight: tap it to read it again */
+.forecast.law { background: #d9ccff; padding-left: 7px; font-family: inherit; pointer-events: auto; cursor: pointer; }
+.forecast.law[hidden] { display: none; }
+.forecast.law b { font-weight: 400; font-size: 14px; }
 .forecast.next { background: rgba(255, 250, 235, 0.92); }
 .forecast canvas { width: 24px; height: 24px; }
 

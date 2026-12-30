@@ -172,6 +172,8 @@ function seasonTag(id) {
   if (!season) return null;
   const tag = document.createElement('i');
   tag.className = 'map-season';
+  const law = THEMES[id].law;
+  if (law) { tag.dataset.season = 'world'; tag.textContent = `${law.icon} ${law.name}`; return tag; } // another world: what is odd about it
   tag.dataset.season = season;
   // a map built in floors says so: 층층 (where you start is drawn each match)
   const floored = !!buildLandscape(THEMES[id].layout, 1).starts;
@@ -342,6 +344,7 @@ function startBattle(opts) {
     coach.start(g);
     try { Art.drawCaptainIcon($('#coach .coach-face'), 0, myLook()); } catch (e) { /* art not ready */ }
   }
+  worldCard(opts);
   renderPips();
   roundBanner();
   $('#btn-emote').hidden = !g.online;
@@ -354,6 +357,36 @@ function startBattle(opts) {
   Sound.music(settings.music ? battleTrack() : null);
   updateRotateHint();
 }
+
+// Another world comes with a law of its own: said large while the camera sweeps in, and kept under the
+// wind gauge for the whole match.
+function worldCard(opts) {
+  const law = THEMES[opts.theme]?.law, chip = $('#law');
+  chip.hidden = !law;
+  if (!law) return;
+  chip.querySelector('b').textContent = law.icon;
+  chip._t = null;
+  if (opts.campaign || opts.demo || opts.daily) return; // (the foe's own card says it: startStage)
+  const c = $('#foecard');
+  c.querySelector('small').textContent = THEMES[opts.theme].name;
+  c.querySelector('strong').textContent = `${law.icon} ${law.name}`;
+  c.querySelector('span').textContent = law.text;
+  c.classList.remove('boss');
+  c.hidden = false;
+}
+
+// What this world's law comes to right now: which way the currents run, how far off the lava is, whose
+// balloons are left.
+function lawNow() {
+  const g = game, G = g.gadgets, me = g.players[g.turn], W = g.laws.winds;
+  if (W.length) { const way = (w) => (w.ax * g.laws.blow(w) > 0 ? '→' : '←'); return `위 ${way(W[0])} · 아래 ${way(W[1])}`; }
+  if (g.land.flood && g.turnNo > g.land.flood.from) { const d = me.body.getPosition().y - 0.75 - WORLD.SEA; return `${g.theme.abyss.word}까지 ${Math.max(0, d).toFixed(1)}m`; }
+  if (G.balloons.length) { const n = [0, 1].map((t) => G.balloons.filter((b) => b.team === t && !b.popped).length); return g.opts.mode === 'pvp' ? `1P ${n[0]}개 · 2P ${n[1]}개` : `우리 ${n[g.online ? g.opts.side : 0]}개 · 상대 ${n[g.online ? 1 - g.opts.side : 1]}개`; }
+  return null;
+}
+
+// where you end up when you fall here
+const below = () => ({ lava: '용암에', sea: '바다에', sand: '모래 속으로', choco: '초콜릿에', honey: '꿀에', dust: '달먼지 속으로', space: '우주 밖으로', seabed: '바다 밑으로' }[game?.theme.abyss.kind] || '구름 아래로');
 
 function buildOpts() {
   let theme = settings.theme;
@@ -410,7 +443,7 @@ function renderCampaign() {
     b.dataset.stage = s.id;
     b.setAttribute('aria-label', `${Camp.stageName(s)}${open ? `, 별 ${got}개` : ', 잠김'}`);
     b.append(mapPicture(s.theme));
-    b.insertAdjacentHTML('beforeend', `<b>${n}</b><span class="tile-map">${THEMES[s.theme].name}</span>${open ? `<span class="tile-stars">${'★'.repeat(got)}${'<i>★</i>'.repeat(3 - got)}</span>` : '<span class="tile-lock">🔒</span>'}${R ? `<em>${R.boss ? '대장' : R.name}</em>` : ''}`);
+    b.insertAdjacentHTML('beforeend', `<b>${n}</b><span class="tile-map">${THEMES[s.theme].name}</span>${open ? `<span class="tile-stars">${'★'.repeat(got)}${'<i>★</i>'.repeat(3 - got)}</span>` : '<span class="tile-lock">🔒</span>'}${R ? `<em>${R.boss ? '대장' : R.name}</em>` : THEMES[s.theme].law ? `<em class="world">${THEMES[s.theme].law.icon} ${THEMES[s.theme].law.name}</em>` : ''}`);
     b.addEventListener('click', () => { Sound.play('tap'); openStage(s.id); });
     grid.append(b);
   });
@@ -444,8 +477,9 @@ function openStage(id) {
   const wind = { off: '바람 없음', normal: '바람 보통', strong: '강풍' }[s.wind];
   const cpu = { easy: '쉬움', mild: '조금 쉬움', normal: '보통', sharp: '조금 어려움', hard: '어려움' }[s.difficulty];
   const R = RULES[s.rule];
-  $('#stage-twist').hidden = !R;
-  if (R) { $('#stage-twist b').textContent = R.name; $('#stage-twist span').textContent = R.text; $('#stage-twist').classList.toggle('boss', !!R.boss); }
+  const law = THEMES[s.theme].law, T = R && law ? { name: `${law.icon} ${law.name} + ${R.name}`, text: `${law.text}. ${R.text}` } : R || (law && { name: `${law.icon} ${law.name}`, text: law.text });
+  $('#stage-twist').hidden = !T;
+  if (T) { $('#stage-twist b').textContent = T.name; $('#stage-twist span').textContent = T.text; $('#stage-twist').classList.toggle('boss', !!(R && R.boss)); }
   $('#stage-rule').textContent = `${wind} · CPU ${cpu}${s.boss ? ' · 마지막 대장' : ''}`;
   // the first three stages each teach one more thing, until they have been won
   cheerOn = true;
@@ -494,7 +528,8 @@ function startStage(s) {
   const c = $('#foecard'), R = RULES[s.rule];
   c.querySelector('small').textContent = Camp.stageName(s) + (cheer ? ' · 깡단 응원 중!' : '');
   c.querySelector('strong').textContent = s.foe;
-  c.querySelector('span').textContent = R ? R.text : THEMES[s.theme].desc;
+  const law = THEMES[s.theme].law;
+  c.querySelector('span').textContent = law ? `${law.icon} ${law.text}${R ? ' · ' + R.text : ''}` : R ? R.text : THEMES[s.theme].desc;
   c.classList.toggle('boss', !!(R && R.boss));
   c.hidden = false;
 }
@@ -747,7 +782,7 @@ function onGameEvent(evt, data) {
   if (coach) coach.event(evt, data);
   switch (evt) {
     case 'roots':
-      if (!coach) setTimeout(() => { if (screen === 'battle') hint(game.theme.world ? '이제 땅이 물러졌어요! 발밑을 파면 아래로 떨어져요' : '뿌리가 끊어졌어요! 이제 땅을 파면 구름 아래로 떨어져요', 3.5); }, 900);
+      if (!coach) setTimeout(() => { if (screen === 'battle') hint(game.theme.world ? `이제 땅이 물러졌어요! 발밑을 파면 ${below()} 떨어져요` : `뿌리가 끊어졌어요! 이제 땅을 파면 ${below()} 떨어져요`, 3.5); }, 900);
       break;
     case 'turn': {
       const p = game.players[data.player];
@@ -790,7 +825,7 @@ function onGameEvent(evt, data) {
       // the big one: somebody went over the edge
       const p = game.players[data.player];
       const who = game.online ? (p.remote ? '친구' : '내 다람쥐') : game.opts.mode === 'cpu' ? (p.isAI ? 'CPU' : '내 다람쥐') : `${p.id + 1}P`;
-      banner('추락 K.O.!', `${who}가 구름 아래로 떨어졌어요`, '#ffd21f');
+      banner('추락 K.O.!', `${who}가 ${below()} 떨어졌어요`, '#ffd21f');
       break;
     }
     case 'ko':
@@ -847,7 +882,10 @@ function renderForecast(ev) {
 // how many turns the roots still hold the ground (game.rootsHold); makes way for the forecast
 function renderRoots() {
   const n = game.rootsHold, el = $('#roots');
-  const off = !n || !$('#forecast').hidden || !!lastOpts.tutorial;
+  const law = game.theme.law, chip = $('#law'), hush = !law || !$('#forecast').hidden;
+  if (law) { const now = lawNow() || law.name; if (chip._t !== now) { chip._t = now; chip.querySelector('span').textContent = now; } }
+  if (chip.hidden !== hush) chip.hidden = hush;
+  const off = !n || !$('#forecast').hidden || !!lastOpts.tutorial || !!law; // (one chip at a time)
   if (el.hidden !== off) el.hidden = off;
   if (n) put(el.querySelector('span'), 'text', `${game.theme.world ? '땅이 단단함' : '뿌리가 버팀'} · ${n > 1 ? n + '턴' : '마지막 턴'}`);
 }
@@ -1056,24 +1094,24 @@ function showResult(r) {
   } else if (friend) {
     const won = r.winner === me;
     title = pre + (won ? '승리!' : '패배…');
-    sub = won ? (fell ? '친구를 구름 아래로 떨어뜨렸어요! 도토리는 몽땅 우리 거!' : `친구 도토리까지 몽땅 우리 거! 남은 체력 ${r.players[me].hp}`)
-      : done ? (fell ? '구름 아래로 떨어졌어요… 복수전 한 판?' : '친구가 이겼어요. 복수전 한 판?') : fell ? '구름 아래로 떨어졌지만, 아직 끝나지 않았어요!' : '아직 끝나지 않았어요!';
+    sub = won ? (fell ? `친구를 ${below()} 떨어뜨렸어요! 도토리는 몽땅 우리 거!` : `친구 도토리까지 몽땅 우리 거! 남은 체력 ${r.players[me].hp}`)
+      : done ? (fell ? `${below()} 떨어졌어요… 복수전 한 판?` : '친구가 이겼어요. 복수전 한 판?') : fell ? `${below()} 떨어졌지만, 아직 끝나지 않았어요!` : '아직 끝나지 않았어요!';
     if (done) { if (sw === me) record.fw++; else record.fl++; }
   } else if (lastOpts.tutorial) {
     title = r.isAIWin ? '연습 끝!' : '연습 끝, 승리!';
-    sub = r.isAIWin ? '괜찮아요, 금방 늘어요! 이제 친구와 붙어 볼까요?' : fell ? '구름 아래로 떨어뜨리기까지! 이제 친구와 붙어 볼까요?' : '깡 하나는 합격! 이제 친구와 붙어 볼까요?';
+    sub = r.isAIWin ? '괜찮아요, 금방 늘어요! 이제 친구와 붙어 볼까요?' : fell ? `${below()} 떨어뜨리기까지! 이제 친구와 붙어 볼까요?` : '깡 하나는 합격! 이제 친구와 붙어 볼까요?';
   } else if (lastOpts.campaign) {
     title = r.isAIWin || r.winner < 0 ? (r.winner < 0 ? '무승부' : '패배…') : '승리!';
-    sub = r.isAIWin ? (Camp.cheerFor(Camp.progress(), lastOpts.campaign) || (Camp.progress().lost[lastOpts.campaign] || 0) === 1 ? '괜찮아요! 깡단이 응원하러 왔어요' : `${lastOpts.foe}에게 졌어요. 다시 도전!`) : r.winner < 0 ? '둘 다 쓰러졌어요!' : fell ? `${josa(lastOpts.foe, '을', '를')} 구름 아래로 떨어뜨렸어요!` : `${josa(lastOpts.foe, '을', '를')} 이겼어요! 남은 체력 ${r.players[0].hp}`;
+    sub = r.isAIWin ? (Camp.cheerFor(Camp.progress(), lastOpts.campaign) || (Camp.progress().lost[lastOpts.campaign] || 0) === 1 ? '괜찮아요! 깡단이 응원하러 왔어요' : `${lastOpts.foe}에게 졌어요. 다시 도전!`) : r.winner < 0 ? '둘 다 쓰러졌어요!' : fell ? `${josa(lastOpts.foe, '을', '를')} ${below()} 떨어뜨렸어요!` : `${josa(lastOpts.foe, '을', '를')} 이겼어요! 남은 체력 ${r.players[0].hp}`;
     if (r.winner === 0) record.wins++; else if (r.winner === 1) record.losses++;
   } else if (cpu) {
     title = pre + (r.isAIWin ? '패배…' : '승리!');
-    sub = r.isAIWin ? (fell ? '구름 아래로 떨어졌어요… 그래도 깡으로 다시 도전!' : `CPU ${TEAM[1].name}이 도토리를 몽땅 가져갔어요. 다시 도전!`)
-      : fell ? 'CPU를 구름 아래로 떨어뜨렸어요! 도토리는 몽땅 우리 거!' : `겨울 도토리는 몽땅 우리 거! 남은 체력 ${r.players[r.winner].hp}`;
+    sub = r.isAIWin ? (fell ? `${below()} 떨어졌어요… 그래도 깡으로 다시 도전!` : `CPU ${TEAM[1].name}이 도토리를 몽땅 가져갔어요. 다시 도전!`)
+      : fell ? `CPU를 ${below()} 떨어뜨렸어요! 도토리는 몽땅 우리 거!` : `겨울 도토리는 몽땅 우리 거! 남은 체력 ${r.players[r.winner].hp}`;
     if (done) { if (sw === 1) record.losses++; else record.wins++; }
   } else {
     title = `${pre}${r.winner + 1}P 승리!`;
-    sub = fell ? `${TEAM[r.winner].name}이 상대를 구름 아래로 떨어뜨렸어요!` : `${TEAM[r.winner].name} · 남은 체력 ${r.players[r.winner].hp}`;
+    sub = fell ? `${TEAM[r.winner].name}이 상대를 ${below()} 떨어뜨렸어요!` : `${TEAM[r.winner].name} · 남은 체력 ${r.players[r.winner].hp}`;
     if (done) record.pvp++;
   }
   storage.set('af.record', record);
@@ -1618,6 +1656,7 @@ function bind() {
   click('#camp-closet', () => { Sound.play('tap'); goCloset('campaign'); });
   click('#stage-back', () => { Sound.play('back'); goCampaign(); });
   click('#stage-cheer', () => { cheerOn = !cheerOn; Sound.play('tap'); $('#stage-cheer').setAttribute('aria-pressed', String(cheerOn)); });
+  click('#law', () => { const l = game?.theme.law; if (l) { Sound.play('tap'); hint(`${l.icon} ${l.text}`, 4); } });
   click('#stage-go', () => { if (!campStage) return; Sound.play('tap'); startStage(campStage); });
   click('#btn-closet', () => { Sound.play('tap'); goCloset('title'); });
   click('#shop-buy', () => { Sound.play('tap'); buyProduct($('#shop-buy').dataset.product); });

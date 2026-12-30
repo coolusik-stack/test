@@ -98,8 +98,18 @@ export class Gadgets {
   // a nut touched a balloon (the world is locked: the work waits for the end of the step)
   hit(P, b) {
     if (b.popped || b.hitBy || (P.owner && P.owner.team === b.team && P.kind !== 'fallnut')) return;
-    b.hitBy = true;
-    this.g.afterStep.push(() => this.pop(b, P.owner));
+    if (P.burst) return; // one nut, one balloon
+    P.burst = b.hitBy = true;
+    this.g.afterStep.push(() => {
+      this.pop(b, P.owner);
+      if (P.dead) return;
+      // spent on it: the nut drops away under the burst balloon (a chestnut burr goes off there and then)
+      const v = P.body.getLinearVelocity();
+      P.body.setLinearVelocity(V(v.x * 0.15, v.y * 0.15));
+      P.firstHit = true; P.hitT = 0;
+      if (P.type === 'burr') P.fuse = 0.02;
+      if (P === this.g.lead && this.g.shotAim) P.owner.lastShot = { x: b.x, y: b.y, z: P.z, ...this.g.shotAim };
+    });
   }
 
   blast(x, y, r, owner) {
@@ -122,6 +132,8 @@ export class Gadgets {
     g._sfx('boing', { vol: 0.8, pitch: 0.6 });
     g._hap('block', 'mushroom');
     if (owner) owner.stats.pops = (owner.stats.pops || 0) + 1;
+    const rider = g.players[b.team];
+    if (left && rider && !rider.dead) g._hurt(rider, 10 / g.land.tough, owner === rider ? null : owner); // (the jolt)
     const l = t.lifts[b.lift];
     this.moves = this.moves.filter((m) => m.k !== b.lift || !(m.fall = m.fall || !left)); // (one long fall replaces the short ones)
     this.moves.push(left ? { k: b.lift, rows: -Math.round((b.drop || 3) / t.cell), every: 3 } : { k: b.lift, rows: -(l.j1 + l.off + 2), every: 1, fall: true });

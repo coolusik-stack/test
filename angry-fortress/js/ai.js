@@ -104,7 +104,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
   for (const ob of forest.solid) addOb(ob);
   for (const ob of game.gadgets.obstacles()) addOb(ob);
   const balls = game.gadgets.targets(me.team), hang = game.gadgets.balloons.filter((b) => !b.popped && b.team !== me.team).length;
-  const laws = game.laws, soften = game.land.soft;
+  const laws = game.laws, soften = game.land.soft, tough = game.land.tough;
   const soft = forest.soft;
 
   const r = 0.36;
@@ -211,6 +211,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
     const self = Math.max(0, Math.hypot(x - mp.x, y - mp.y) - CART_R * 0.6);
     let v = d < spec.r ? spec.dmg * Math.pow(1 - d / spec.r, 0.8) : 0;
     if (v > 0 && game._covered(x, y, ep.x, ep.y + 0.35)) v *= 0.35; // they sit under a roof of solid ground
+    v *= tough;
     if (self < spec.r + 0.8) v -= 60;
     return v;
   };
@@ -238,9 +239,9 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
       let dmg = 0;
       let abilityAt = null;
       if (hit.kind === 'self') dmg = -40;
-      else if (hit.kind === 'balloon') dmg = (type === 'acorn' ? 1 : -4) + (hang <= 1 ? 90 : 25); // the last one brings the island down
+      else if (hit.kind === 'balloon') dmg = (type === 'acorn' ? 1 : -4) + (hang <= 1 ? 90 : 40); // the last one brings the island down
       else if (type === 'acorn') {
-        if (hit.kind === 'enemy') dmg = 28.5 - Math.min(1, d) * 0.8; // the middle of the cart, not a graze
+        if (hit.kind === 'enemy') dmg = (28.5 - Math.min(1, d) * 0.8) * tough; // the middle of the cart, not a graze
         else if (hit.kind === 'terrain' || hit.kind === 'block') dmg = d < 1.8 ? 12 * (1 - d / 1.8) : 0;
         if (hit.kind === 'terrain' && d < 4) {
           const sp = Math.hypot(hit.vx, hit.vy) || 1;
@@ -248,7 +249,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           dmg += digScore([[hit.x + (hit.vx / sp) * r, hit.y + (hit.vy / sp) * r, rr]]);
         }
       } else if (type === 'burr') {
-        if (hit.kind === 'enemy') dmg = AMMO.burr.blast.dmg + 6;
+        if (hit.kind === 'enemy') dmg = (AMMO.burr.blast.dmg + 6) * tough;
         else if (hit.kind === 'terrain' || hit.kind === 'block') {
           dmg = blastDmg(hit.x, hit.y, AMMO.burr.blast);
           if (hit.kind === 'terrain' && d < 5) dmg += digScore([[hit.x, hit.y, AMMO.burr.blast.crater * soften]]);
@@ -265,7 +266,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           const sp = Math.hypot(vx, vy), ns = Math.max(sp * 2.1, 32), ux = (vx / sp) * ns, tt = (ep.x - x) / ux;
           if (!(tt > 0 && tt < 0.75)) continue;
           const yy = y + (vy / sp) * ns * tt - 0.5 * laws.grav * tt * tt;
-          if (Math.abs(yy - ep.y - 0.35) < 0.55 && bolt(x, y, vx, vy)) { dmg = 37; abilityAt = i * H; break; }
+          if (Math.abs(yy - ep.y - 0.35) < 0.55 && bolt(x, y, vx, vy)) { dmg = 37 * tough; abilityAt = i * H; break; }
         }
       } else if (type === 'peanut') {
         if (d < 6 && hit.t > 0.5) {
@@ -280,6 +281,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
               const k = sim(x, y, Math.cos(a0 + da) * sp, Math.sin(a0 + da) * sp, 0.22, 4, false), kd = Math.hypot(k.x - ep.x, k.y - ep.y);
               v += k.kind === 'enemy' ? 15 : (k.kind === 'terrain' || k.kind === 'block') && kd < 2 ? 7 * (1 - kd / 2) : 0;
             }
+            v *= tough;
             if (v > dmg) { dmg = v; abilityAt = T; }
           }
         }
@@ -304,7 +306,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
         for (const c of found.values()) {
           const e = sim(c.x, c.y, 0, -POUND_SPEED, AMMO.walnut.r, 4, false);
           let v = 0;
-          if (e.kind === 'enemy') v = AMMO.walnut.blast.dmg + 4;
+          if (e.kind === 'enemy') v = (AMMO.walnut.blast.dmg + 4) * tough;
           else if (e.kind === 'terrain') {
             const by = e.y - AMMO.walnut.drill.depth;
             v = blastDmg(e.x, by, AMMO.walnut.blast) + digScore(drillRem(e.x, e.y), HOLLOW);
@@ -312,7 +314,7 @@ function searchShots(game, me, { windK = 1, at = null, coarse = false } = {}) {
           if (v > bestW) { bestW = v; abilityAt = c.t; }
         }
         if (found.size) dmg = bestW;
-        else if (hit.kind === 'enemy') dmg = 26;
+        else if (hit.kind === 'enemy') dmg = 26 * tough;
         dmg -= game.turnNo <= FIRM.turns ? 16 : 3; // the digger is worth keeping until the roots let go
       }
       if (dmg > 0 && hit.kind === 'block' && d < 4) dmg += 2;

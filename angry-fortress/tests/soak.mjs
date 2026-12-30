@@ -1,12 +1,13 @@
 // Friend matches the hard way: whole matches over a slow relay (150 ms each way) that goes dark for
 // three seconds at random moments, with rematches in between. Not part of npm test (it takes minutes).
-//   node tests/soak.mjs [matches=2] [seed=1]
+//   node tests/soak.mjs [matches=2] [seed=1] [first map=0]   (each rematch is on the next map of the menu)
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 import { startRelay } from '../relay/local.mjs';
 import { pairUp, drift } from './suites/friend.mjs';
 
 const MATCHES = Number(process.argv[2] || 2);
+const FIRST = Number(process.argv[4] || 0);
 let seed = Number(process.argv[3] || 1) * 7919;
 const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ (seed + 0x6d2b79f5)) >>> 0) / 4294967296;
 const server = await serve(new URL('..', import.meta.url).pathname), relay = await startRelay(0, { delay: 150 }), browser = await chromium.launch();
@@ -27,7 +28,7 @@ while (done < MATCHES && Date.now() - t0 < MATCHES * 240000) {
   if (a.over && b.over && a.m === b.m) {
     if (seen !== a.m) { seen = a.m; done++; if (a.snap !== b.snap) bad++; }
     if (done >= MATCHES) break;
-    for (const [P, s] of [[A, a], [B, b]]) { if (s.pick) await P.evaluate(() => document.querySelector('#pick-maps .map').click()); else if (s.again) await P.evaluate(() => document.querySelector('#btn-again').click()); }
+    for (const [P, s] of [[A, a], [B, b]]) { if (s.pick) await P.evaluate((k) => { const l = document.querySelectorAll('#pick-maps .map'); l[k % (l.length - 1)].click(); }, done - 1 + FIRST); else if (s.again) await P.evaluate(() => document.querySelector('#btn-again').click()); }
     await A.waitForTimeout(700);
     continue;
   }
