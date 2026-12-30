@@ -28,7 +28,7 @@ const teeth = (x, y, r, n, t = 0.7) => Array.from({ length: n }, (_, i) => { con
 
 export const WORLD_MAPS = {
   moon: () => ({
-    top: [[0, 0.4], [2.4, 11.4], [4, 12.2], [13.4, 12.2], [16.4, 14.6], [18.2, 14.8], [21.5, 11.4], [27, 7.8], [36, 6.2], [45, 8], [50, 12.6], [53.2, 17], [55.4, 17.2], [58, 15], [59.6, 14.6], [68, 14.6], [69.8, 13.4], [72, 0.4]],
+    top: [[0, 0.4], [2.4, 12.8], [4, 13.8], [13.4, 13.8], [16.4, 15.8], [18.2, 16], [21.5, 12], [27, 7.8], [36, 6.2], [45, 8], [50, 12.6], [53.2, 17], [55.4, 17.2], [58, 15], [59.6, 14.6], [68, 14.6], [69.8, 13.4], [72, 0.4]],
     flat: [[4, 13.4], [59.6, 68]],
     islands: land(),
     bases: [10.6, 62.2],
@@ -168,8 +168,8 @@ export const WORLD_MAPS = {
     ops: [disc(11, 9.4, 8.4), disc(61, 11.2, 8.4), // (their tops are flattened, with a rim that catches a cart)
       box(11, 16.6, 6.2, 1.2), disc(5.2, 17.5, 0.95), disc(16.8, 17.5, 0.95), box(61, 18.4, 6.2, 1.2), disc(55.2, 19.3, 0.95), disc(66.8, 19.3, 0.95),
       disc(36, 19, 4.6), disc(26.4, 8, 1.9), disc(46.4, 9.6, 2.3)],
-    rounds: [{ kind: 'ball', x: 36, y: 19, r: 4.75, z: 4.3 }, { kind: 'ball', x: 11, y: 9.4, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 61, y: 11.2, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 26.4, y: 8, r: 2, z: 1.9 }, { kind: 'ball', x: 46.4, y: 9.6, r: 2.4, z: 2.3 }],
-    paints: [{ kind: 'pinkstar', x: 36, y: 19, rx: 5, ry: 5 }, { kind: 'mint', x: 61, y: 11.2, rx: 8.8, ry: 8.8 }, { kind: 'moonlet', x: 26.4, y: 8, rx: 2.3, ry: 2.3 }, { kind: 'moonlet', x: 46.4, y: 9.6, rx: 2.7, ry: 2.7 }],
+    rounds: [{ x: 11, y: 17, box: [6.9, 1.7], z: 2.8 }, { x: 61, y: 18.8, box: [6.9, 1.7], z: 2.8 }, { kind: 'ball', x: 36, y: 19, r: 4.75, z: 4.3 }, { kind: 'ball', x: 11, y: 9.4, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 61, y: 11.2, r: 8.6, z: 4.0, stand: 2.5 }, { kind: 'ball', x: 26.4, y: 8, r: 2, z: 1.9 }, { kind: 'ball', x: 46.4, y: 9.6, r: 2.4, z: 2.3 }],
+    paints: [{ kind: 'pad', box: [3.8, 15.5, 18.2, 19] }, { kind: 'pad', box: [53.8, 17.3, 68.2, 21] }, { kind: 'pinkstar', x: 36, y: 19, rx: 5, ry: 5 }, { kind: 'mint', x: 61, y: 11.2, rx: 8.8, ry: 8.8 }, { kind: 'moonlet', x: 26.4, y: 8, rx: 2.3, ry: 2.3 }, { kind: 'moonlet', x: 46.4, y: 9.6, rx: 2.7, ry: 2.7 }],
     spots: [],
     laws: { grav: 8, wells: [{ x: 36, y: 19, r0: 4.6, r: 17, pull: 15 }] },
     events: ['acornrain'],

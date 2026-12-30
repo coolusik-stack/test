@@ -50,7 +50,7 @@ export class Land {
   // ground made of other stuff: mushroom caps, a giant tree's wood, snow bricks, a rainbow
   _paints() {
     const C = { cap: '#e0483a', stalk: '#f2e6cc', bark: '#80583a', leaves: '#5fae3a', snow: '#f4f9ff', rainbow: '#ffffff',
-      block: '#e6bc78', plank: '#a8703c', plank2: '#8a5c40', brass: '#dca63c', brick: '#a8503a', bricks: '#a690c8', donut: '#ff86bc', cream: '#fff2dc', choco: '#7a4426', jade: '#3f9c84', pillar: '#d8483c', coral: '#ff8a80', coral2: '#d08ae8', pinkstar: '#ff86c0', mint: '#5cd0b4', moonlet: '#c8b4f0' };
+      block: '#e6bc78', plank: '#a8703c', plank2: '#8a5c40', brass: '#dca63c', brick: '#a8503a', bricks: '#a690c8', donut: '#ff86bc', cream: '#fff2dc', choco: '#7a4426', jade: '#3f9c84', pillar: '#d8483c', coral: '#ff8a80', coral2: '#d08ae8', pinkstar: '#ff86c0', mint: '#5cd0b4', moonlet: '#c8b4f0', pad: '#fff2e0' };
     return (this.t.paints || []).map((p) => ({ ...p, c: col(C[p.kind] || '#ffffff') }));
   }
 
