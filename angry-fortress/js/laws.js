@@ -32,7 +32,8 @@ export class Laws {
   // which way the turning winds blow this turn
   turn(n) { this.turnNo = n; }
 
-  blow(w) { return w.turns && Math.floor((Math.max(1, this.turnNo) - 1) / w.turns) % 2 ? -1 : 1; }
+  // (it turns between one side's shot and the other's, so what helps the one helps the other just as much)
+  blow(w) { return w.turns && Math.floor(Math.max(1, this.turnNo) / w.turns) % 2 ? -1 : 1; }
 
   // the push on a nut at (x, y), besides gravity and the day's wind: leaves it in ax, ay
   push(x, y, vx, vy) {
